@@ -47,7 +47,7 @@
     var f = TD.ATLAS.frames[frame], d = mk('span', 'spr');
     if (!f) return d;
     var r = f.frame, sc = h / r.h, S = TD.ATLAS.meta.size;
-    d.style.cssText = 'display:inline-block;width:' + (r.w * sc) + 'px;height:' + h + 'px;background-image:url(assets/atlas.png);' +
+    d.style.cssText = 'display:inline-block;width:' + (r.w * sc) + 'px;height:' + h + 'px;background-image:url(assets/atlas.png?v=' + TD.ASSET_V + ');' +
       'background-size:' + (S.w * sc) + 'px ' + (S.h * sc) + 'px;background-position:' + (-r.x * sc) + 'px ' + (-r.y * sc) + 'px';
     return d;
   }

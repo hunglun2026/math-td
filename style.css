@@ -90,7 +90,7 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 .weak h4{margin:0 0 4px;font-size:13px;color:#c47a00}
 /* 歡迎畫面 */
 #scrStart{padding:0;background:#bfe8d6;overflow:hidden}
-.tbg{position:absolute;inset:0;background:url(assets/title.webp) center/cover no-repeat;transform:scale(1.04);animation:tbg 16s ease-in-out infinite alternate}
+.tbg{position:absolute;inset:0;background:url(assets/title.webp?v=4) center/cover no-repeat;transform:scale(1.04);animation:tbg 16s ease-in-out infinite alternate}
 .tbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#ffffff55 0%,#ffffff00 30%,#ffffff00 62%,#2c2a5566 100%)}
 @keyframes tbg{from{transform:scale(1.04) translateY(0)}to{transform:scale(1.1) translateY(-8px)}}
 .floaters{position:absolute;inset:0;pointer-events:none;overflow:hidden}

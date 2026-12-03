@@ -11,8 +11,8 @@
     constructor() { super('battle'); }
 
     preload() {
-      this.load.image('mapimg', 'assets/map.webp');
-      this.load.image('atlasimg', 'assets/atlas.png');
+      this.load.image('mapimg', 'assets/map.webp?v=' + TD.ASSET_V);
+      this.load.image('atlasimg', 'assets/atlas.png?v=' + TD.ASSET_V);
     }
 
     create() {

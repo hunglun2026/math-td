@@ -398,6 +398,7 @@
       var S = TD.state;
       S.running = false; S.won = won;
       TD.quiz.stop();
+      TD.audio.music(false);
       TD.audio[won ? 'win' : 'alert']();
       TD.emit('end', { won: won });
     }

@@ -21,6 +21,7 @@
   TD.on('ready', function () { btn.disabled = false; btn.textContent = '開始遊戲'; });
 
   TD.start = function () {
+    TD.audio.music(true);
     TD.audio.unlock();
     TD.reset();
     TD.ui.beginRun();

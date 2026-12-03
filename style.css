@@ -20,6 +20,10 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 #coinRow{flex:none;display:flex;align-items:center;justify-content:space-between;height:34px;margin-bottom:-2px}
 #coinRow .chip{height:34px;padding:0 16px;font-size:21px;background:linear-gradient(#fff9e0,#ffefb0);border-color:#ffe08a;box-shadow:0 3px 0 #e0a82e88,0 6px 12px #2c2a5522}
 #coinRow .ico{font-size:19px}
+.coinDot{display:inline-block;width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:2px;
+  background:radial-gradient(circle at 35% 30%,#fff3b0 0 18%,#ffd23f 45%,#e8a317 100%);
+  box-shadow:inset 0 0 0 2px #c98a0b,0 1px 2px rgba(0,0,0,.25);position:relative}
+.coinDot::after{content:'';position:absolute;left:6px;top:6px;width:8px;height:8px;border-radius:50%;border:2px solid #c98a0b;opacity:.55;box-sizing:border-box}
 #coinHint{font-size:13px;font-weight:900;color:#c47a00;opacity:0;transition:opacity .2s;text-shadow:0 1px 0 #fff}
 #coinHint.on{opacity:1;animation:hintpulse 1.2s ease-in-out infinite}
 @keyframes hintpulse{50%{transform:scale(1.06)}}

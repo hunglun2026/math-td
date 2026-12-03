@@ -12,7 +12,7 @@
 
     preload() {
       this.load.image('mapimg', 'assets/map.webp?v=' + TD.ASSET_V);
-      this.load.image('atlasimg', 'assets/atlas.png?v=' + TD.ASSET_V);
+      this.load.image('atlasimg', 'assets/atlas.webp?v=' + TD.ASSET_V);
     }
 
     create() {
@@ -332,7 +332,9 @@
       var wx = (d.cx - cr.left) / cr.width * C.W, wy = Math.min((d.cy - cr.top) / cr.height * C.H, C.H - 6);
       var res = d.res;
       if (d.ok) {
-        for (var k = 0; k < 5; k++) this.flyers.spawn(wx + (Math.random() - 0.5) * 30, wy, 46, 26, k * 60, 520 + k * 40);
+        var cc = document.getElementById('chipCoin').getBoundingClientRect();
+        var tx = (cc.left + cc.width / 2 - cr.left) / cr.width * C.W, ty = Math.min((cc.top + cc.height / 2 - cr.top) / cr.height * C.H, C.H - 8);
+        for (var k = 0; k < 5; k++) this.flyers.spawn(wx + (Math.random() - 0.5) * 30, wy, tx, ty, k * 50, 380 + k * 40);
         this.floats.spawn(wx, C.H - 56, '+' + res.gold, '#ffe27a', 26);
         if (res.combo >= 3 && (res.combo === 3 || res.combo % 5 === 0)) {
           this.floats.spawn(C.W / 2, C.H - 120, res.combo + ' 連擊！', '#ffffff', 34);

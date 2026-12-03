@@ -17,6 +17,12 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 #chipWave{flex:1;justify-content:center;pointer-events:none;font-size:15px}
 #btnSound,#btnHelp{padding:0;width:38px;justify-content:center;font-size:16px;cursor:pointer}
 #btnHelp{font-size:19px;color:#7b5fd9}
+#coinRow{flex:none;display:flex;align-items:center;justify-content:space-between;height:34px;margin-bottom:-2px}
+#coinRow .chip{height:34px;padding:0 16px;font-size:21px;background:linear-gradient(#fff9e0,#ffefb0);border-color:#ffe08a;box-shadow:0 3px 0 #e0a82e88,0 6px 12px #2c2a5522}
+#coinRow .ico{font-size:19px}
+#coinHint{font-size:13px;font-weight:900;color:#c47a00;opacity:0;transition:opacity .2s;text-shadow:0 1px 0 #fff}
+#coinHint.on{opacity:1;animation:hintpulse 1.2s ease-in-out infinite}
+@keyframes hintpulse{50%{transform:scale(1.06)}}
 #chipCoin.pop b{animation:pop .28s ease-out}
 #chipLife.hurt{animation:hurt .5s ease-out}
 @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35);color:#e08a00}100%{transform:scale(1)}}
@@ -42,7 +48,7 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 #dbg{position:absolute;left:6px;bottom:6px;font:11px/1.3 monospace;color:#102;background:#fffc;padding:2px 6px;border-radius:6px;z-index:9;display:none;pointer-events:none}
 
 /* 答題區 */
-#panel{flex:none;height:clamp(250px,37dvh,330px);padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--panel1),var(--panel2));border-top:4px solid #fff;box-shadow:0 -6px 20px #2c2a5522;display:flex;flex-direction:column;gap:10px;position:relative;z-index:3;contain:layout paint}
+#panel{flex:none;height:clamp(290px,41dvh,360px);padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--panel1),var(--panel2));border-top:4px solid #fff;box-shadow:0 -6px 20px #2c2a5522;display:flex;flex-direction:column;gap:10px;position:relative;z-index:3;contain:layout paint}
 #stemBox{position:relative;flex:none;height:78px;border-radius:20px;background:linear-gradient(#ffffff,#f6f0ff);border:3px solid #cdbbff;box-shadow:0 4px 0 #b79cff66;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #tag{position:absolute;left:12px;top:6px;font-size:11px;font-weight:900;letter-spacing:1px;color:#8c7ad1}
 #stem{font-size:44px;font-weight:900;letter-spacing:3px;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -90,7 +96,7 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 .weak h4{margin:0 0 4px;font-size:13px;color:#c47a00}
 /* 歡迎畫面 */
 #scrStart{padding:0;background:#bfe8d6;overflow:hidden}
-.tbg{position:absolute;inset:0;background:url(assets/title.webp?v=4) center/cover no-repeat;transform:scale(1.04);animation:tbg 16s ease-in-out infinite alternate}
+.tbg{position:absolute;inset:0;background:url(assets/title.webp?v=5) center/cover no-repeat;transform:scale(1.04);animation:tbg 16s ease-in-out infinite alternate}
 .tbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#ffffff55 0%,#ffffff00 30%,#ffffff00 62%,#2c2a5566 100%)}
 @keyframes tbg{from{transform:scale(1.04) translateY(0)}to{transform:scale(1.1) translateY(-8px)}}
 .floaters{position:absolute;inset:0;pointer-events:none;overflow:hidden}

@@ -19,7 +19,12 @@
   function flush() {
     dirty = false;
     var S = TD.state;
-    if (S.coins !== shown.coin) { shown.coin = S.coins; el.coin.textContent = S.coins; }
+    if (S.coins !== shown.coin) {
+      shown.coin = S.coins; el.coin.textContent = S.coins;
+      var on = S.running && S.coins >= C.towers[0].cost;      // 夠蓋最便宜的塔（或升級）就提醒
+      if (on !== shown.hintOn) { shown.hintOn = on; el.chint.classList.toggle('on', on); }
+      if (on) el.chint.textContent = '金幣夠了，可以蓋塔／升級';
+    }
     if (S.lives !== shown.life) { shown.life = S.lives; el.life.textContent = S.lives; }
     if (S.wave !== shown.wave) {
       shown.wave = S.wave;
@@ -47,7 +52,7 @@
     var f = TD.ATLAS.frames[frame], d = mk('span', 'spr');
     if (!f) return d;
     var r = f.frame, sc = h / r.h, S = TD.ATLAS.meta.size;
-    d.style.cssText = 'display:inline-block;width:' + (r.w * sc) + 'px;height:' + h + 'px;background-image:url(assets/atlas.png?v=' + TD.ASSET_V + ');' +
+    d.style.cssText = 'display:inline-block;width:' + (r.w * sc) + 'px;height:' + h + 'px;background-image:url(assets/atlas.webp?v=' + TD.ASSET_V + ');' +
       'background-size:' + (S.w * sc) + 'px ' + (S.h * sc) + 'px;background-position:' + (-r.x * sc) + 'px ' + (-r.y * sc) + 'px';
     return d;
   }
@@ -64,7 +69,7 @@
       b.appendChild(mk('p', '', '答錯不會扣血，但金幣只有一半，會看到正確答案。'));
     } },
     { t: '蓋塔與升級', body: function (b) {
-      b.appendChild(mk('p', '', '點發光的圓台，挑一種塔來蓋；蓋好的塔再點一下就能升級，最高 3 階。'));
+      b.appendChild(mk('p', '', '點發光的圓台，挑一種塔來蓋；蓋好的塔再點一下就能升級，最高 5 階。'));
       var g = mk('div', 'tgrid');
       C.towers.forEach(function (T) {
         var card = mk('div', 'tcard'); card.appendChild(sprite(T.frames[1], 56));
@@ -161,7 +166,7 @@
   U.init = function () {
     el.coin = $('hudCoin'); el.life = $('hudLife'); el.wave = $('hudWave');
     el.cbar = $('comboBar'); el.cfill = $('comboFill'); el.ctext = $('comboText');
-    el.hint = $('hint'); el.banner = $('banner'); el.edge = $('edge'); el.panel = $('panel');
+    el.chint = $('coinHint'); el.hint = $('hint'); el.banner = $('banner'); el.edge = $('edge'); el.panel = $('panel');
     floaters(); updateBest();
     $('btnHow').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(false); });
     $('btnHelp').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(true); });

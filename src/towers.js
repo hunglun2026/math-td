@@ -23,8 +23,12 @@
         img: scene.add.image(x, y + 10, 'a', 'tower1').setOrigin(0.5, 0.8).setDepth(10 + y / 1000).setVisible(false),
         coin: scene.add.image(x - 24, y + 40, 'a', 'coin').setScale(0.42).setDepth(12),
         label: scene.add.text(x + 14, y + 40, '', TXT).setOrigin(0.5).setDepth(12),
-        zone: scene.add.zone(x, y, 96, 90).setDepth(13).setInteractive()
+        zone: scene.add.zone(x, y, 96, 90).setDepth(13).setInteractive(),
+        pips: []
       };
+      for (var q = 0; q < C.maxLevel; q++) {      // 等級星星：蓋好後顯示在底座下方，幾顆就是幾級
+        p.pips.push(scene.add.image(x + (q - (C.maxLevel - 1) / 2) * 11, y + 27, 'a', 'star').setScale(0.2).setTint(0xffd23f).setDepth(12).setVisible(false));
+      }
       p.zone.on('pointerdown', function () { self.tap(i); });
       self.pads.push(p);
     });
@@ -43,6 +47,7 @@
     this.pads.forEach(function (p) {
       p.lvl = 0; p.type = 0; p.target = null; p.kick = 0; p.shake = 0; p.key = ''; p.nextShot = 0;
       p.img.setVisible(false); p.glow.setVisible(false);
+      p.pips.forEach(function (st) { st.setVisible(false); });
     });
     this.bullets.forEach(function (b) { b.on = false; b.img.setVisible(false); });
     this.dirty = true;
@@ -118,7 +123,7 @@
 
   /* ---------- 蓋塔／升級 ---------- */
   TD.Towers.prototype.costOf = function (p) {
-    return p.lvl > 0 && p.lvl < 3 ? C.towers[p.type].up[p.lvl - 1] : 0;
+    return p.lvl > 0 && p.lvl < C.maxLevel ? C.towers[p.type].up[p.lvl - 1] : 0;
   };
   TD.Towers.prototype.cfgOf = function (p) { return C.towers[p.type].tiers[p.lvl - 1]; };
 
@@ -162,11 +167,15 @@
     var fx = this.s.parts, T = C.towers[p.type];
     fx.burst(p.x, p.y - 10, first ? 10 : 16, 0xffd23f, 150, 'star');
     fx.burst(p.x, p.y - 10, 8, T.glow, 120, 'dot');
-    if (p.lvl === 3) fx.burst(p.x, p.y - 30, 14, 0xffffff, 190, 'star');
+    if (p.lvl >= 3) fx.burst(p.x, p.y - 30, 8 + p.lvl * 3, 0xffffff, 190, 'star');
+    if (p.lvl === C.maxLevel) this.s.cameras.main.shake(160, 0.004);
   };
   TD.Towers.prototype.show = function (p) {
     var T = C.towers[p.type];
-    p.img.setFrame(T.frames[p.lvl - 1]).setVisible(true);
+    var fi = p.lvl - 1;
+    while (fi > 0 && !this.s.textures.getFrame('a', T.frames[fi])) fi--;      // 該階的圖還沒做好就先用低一階的
+    p.img.setFrame(T.frames[fi]).setVisible(true);
+    for (var k = 0; k < p.pips.length; k++) p.pips[k].setVisible(k < p.lvl);
     p.base = C.towerH[p.lvl - 1] / p.img.height;
     p.img.setScale(p.base);
     p.glow.setTint(T.glow).setVisible(true);
@@ -191,18 +200,46 @@
     return best;
   };
 
+  /* 發射一顆子彈；成功回傳 true（子彈池滿了回傳 false） */
+  TD.Towers.prototype.launch = function (p, tg, cfg, T, shot) {
+    var k, bl = null;
+    for (k = 0; k < this.bullets.length; k++) if (!this.bullets[k].on) { bl = this.bullets[k]; break; }
+    if (!bl) return false;
+    bl.on = true; bl.t = 0; bl.sx = p.x; bl.sy = p.y - 46; bl.ex = tg.img.x; bl.ey = tg.img.y; bl.tg = tg;
+    bl.gen = tg.gen; bl.kind = T.kind; bl.cfg = cfg;
+    bl.dur = T.kind === 'splash' ? 260 : 150;
+    bl.img.setTint(shot).setScale(T.kind === 'splash' ? 0.95 : 0.55 + 0.08 * p.lvl).setPosition(bl.sx, bl.sy).setVisible(true);
+    tg.pend += cfg.dmg;
+    return true;
+  };
+
+  /* 高階塔一次打多個目標：挑射程內離終點最近、還沒被預訂打爆的其他氣球 */
+  TD.Towers.prototype.scanExtra = function (p, r, first, n, out) {
+    out.length = 0;
+    var list = this.s.balloons, i, j;
+    for (j = 0; j < n; j++) {
+      var best = null, bs = -1;
+      for (i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (!b.active || b === first || out.indexOf(b) >= 0 || overkill(b) || b.s <= 0 || !this.inRange(p, b, r)) continue;
+        if (b.s > bs) { bs = b.s; best = b; }
+      }
+      if (!best) break;
+      out.push(best);
+    }
+    return out;
+  };
+
   TD.Towers.prototype.fire = function (p, tg, cfg) {
     var T = C.towers[p.type], shot = T.shot[p.lvl - 1], fx = this.s.parts;
     p.kick = 1;
     fx.burst(p.x, p.y - 48, 2, shot, 60, 'star');
     if (T.kind === 'chain') { this.s.chainStrike(p, tg, cfg, shot); return true; }
-    var k, bl = null;
-    for (k = 0; k < this.bullets.length; k++) if (!this.bullets[k].on) { bl = this.bullets[k]; break; }
-    if (!bl) return false;
-    bl.on = true; bl.t = 0; bl.sx = p.x; bl.sy = p.y - 46; bl.ex = tg.img.x; bl.ey = tg.img.y; bl.tg = tg; bl.gen = tg.gen; bl.kind = T.kind; bl.cfg = cfg;
-    bl.dur = T.kind === 'splash' ? 260 : 150;
-    bl.img.setTint(shot).setScale(T.kind === 'splash' ? 0.95 : 0.55 + 0.1 * p.lvl).setPosition(bl.sx, bl.sy).setVisible(true);
-    tg.pend += cfg.dmg;
+    if (!this.launch(p, tg, cfg, T, shot)) return false;
+    if (cfg.multi > 1) {
+      var ex = this.scanExtra(p, cfg.range, tg, cfg.multi - 1, this._ex || (this._ex = []));
+      for (var i = 0; i < ex.length; i++) this.launch(p, ex[i], cfg, T, shot);
+    }
     return true;
   };
 
@@ -210,7 +247,7 @@
     var S = TD.state, heat = C.heat[TD.heatTier()], i;
     for (i = 0; i < this.pads.length; i++) {
       var p = this.pads[i], can = p.lvl === 0 ? S.coins >= C.towers[0].cost : (this.costOf(p) > 0 && S.coins >= this.costOf(p));
-      var maxed = p.lvl === 3;
+      var maxed = p.lvl === C.maxLevel;
       // 圓台：買得起就發金光呼吸，買不起變淡；蓋滿的變成淡淡的底座光
       p.ring.setTint(maxed ? 0x9fe8ff : (can ? 0xffd23f : 0xffffff))
         .setAlpha(maxed ? 0.2 : (can ? 0.62 + 0.3 * gw : 0.32));
@@ -274,7 +311,7 @@
       var key = p.lvl + '|' + p.type + '|' + (can ? 1 : 0);
       if (key === p.key) continue;
       p.key = key;
-      if (p.lvl === 3) { p.label.setVisible(false); p.coin.setVisible(false); continue; }
+      if (p.lvl === C.maxLevel) { p.label.setVisible(false); p.coin.setVisible(false); continue; }
       if (p.lvl === 0) {
         p.label.setVisible(true).setText('蓋塔').setColor(can ? '#ffffff' : '#ffc2cb').setX(p.x);
         p.coin.setVisible(false);

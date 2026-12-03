@@ -5,7 +5,7 @@ TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // �
 TD.CFG = {
   W: 540, H: 720,
   lives: 20,
-  startCoins: 130,
+  startCoins: 240,
   // 塔種：cost 蓋塔費用、up 升 2~5 階的費用；tiers 每階的數值（共 5 階）
   //   dmg 每發剝掉幾層、every 發射間隔 ms、range 射程 px
   //   slow 減速後速度倍率、slowMs 減速時間；splash 爆炸半徑；chain 連鎖數、chainR 連鎖距離；multi 一次打幾個目標
@@ -47,22 +47,22 @@ TD.CFG = {
   layerTint: [0xffffff, 0xff4d6d, 0x4cc9f0, 0x5fdc7a, 0xffd23f, 0xb36bff, 0xff8fd8],
   layerSpeed: [0, 70, 85, 104, 126, 140, 158],
   popCoin: 1,                         // 每剝掉一層給的金幣
-  reward: { base: 6, perCombo: 1, maxCombo: 4, wrongRatio: 0.5, bounty: 3 },
+  reward: { base: 9, perCombo: 1, maxCombo: 4, wrongRatio: 0.5, bounty: 3 },
   comboIdleMs: 12000,                 // 超過這麼久沒答題，連擊開始衰減
-  boss: { hp: 380, speed: 31, shieldMul: 0.25, stun: 3000, openMs: 9000, coin: 120 },   // 突破終點＝失敗
+  boss: { hp: 230, speed: 30, shieldMul: 0.25, stun: 3000, openMs: 9000, coin: 120 },   // 突破終點＝失敗
   lucky: { speed: 125, bonus: 60 },
   waveGap: 7000,                      // 最後一隻出發後，多久開始下一波
   firstWaveMs: 12000,                 // 沒蓋塔也最慢這時間開打第一波
   // 每波：groups 依序出怪（layer 層數、count 數量、gap 間隔 ms）
   waves: [
-    { groups: [{ layer: 1, count: 14, gap: 750 }] },
-    { groups: [{ layer: 1, count: 14, gap: 520 }, { layer: 2, count: 12, gap: 600 }] },
-    { groups: [{ layer: 2, count: 30, gap: 360 }] },
-    { groups: [{ layer: 2, count: 18, gap: 340 }, { layer: 3, count: 20, gap: 400 }], lucky: true },
-    { groups: [{ layer: 3, count: 30, gap: 320 }, { layer: 4, count: 16, gap: 380 }] },
-    { groups: [{ layer: 4, count: 30, gap: 300 }, { layer: 5, count: 18, gap: 340 }] },
-    { groups: [{ layer: 4, count: 34, gap: 260 }, { layer: 5, count: 30, gap: 280 }, { layer: 6, count: 8, gap: 500 }] },
-    { groups: [{ layer: 4, count: 24, gap: 340 }, { layer: 5, count: 16, gap: 400 }], boss: true }
+    { groups: [{ layer: 1, count: 12, gap: 800 }] },
+    { groups: [{ layer: 1, count: 12, gap: 600 }, { layer: 2, count: 10, gap: 650 }] },
+    { groups: [{ layer: 2, count: 24, gap: 420 }] },
+    { groups: [{ layer: 2, count: 14, gap: 400 }, { layer: 3, count: 14, gap: 480 }], lucky: true },
+    { groups: [{ layer: 3, count: 22, gap: 380 }, { layer: 4, count: 10, gap: 440 }] },
+    { groups: [{ layer: 3, count: 18, gap: 340 }, { layer: 4, count: 16, gap: 380 }, { layer: 5, count: 6, gap: 500 }] },
+    { groups: [{ layer: 4, count: 22, gap: 320 }, { layer: 5, count: 16, gap: 360 }] },
+    { groups: [{ layer: 4, count: 16, gap: 400 }, { layer: 5, count: 10, gap: 480 }], boss: true }
   ],
   // 色調：到第幾波換什麼氛圍 [波, 顏色, alpha]
   tone: [[1, 0xffffff, 0], [5, 0xffc27a, 0.2], [7, 0xb79cff, 0.26], [8, 0xff9bb0, 0.22]]

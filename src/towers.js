@@ -1,8 +1,13 @@
-/* 塔與子彈：一點即蓋／升級；索敵 120ms 一次並錯開；子彈鎖定必中（不用物理引擎）。 */
+/* 塔與子彈：空台點一下彈出選塔選單，已蓋的塔點一下升級。
+ * 四種塔：單體／減速／濺射／連鎖。索敵 120ms 一次並錯開；子彈鎖定必中（不用物理引擎）。 */
 (function () {
   var TD = window.TD = window.TD || {};
-  var C = TD.CFG, M = TD.MAP;
-  var TXT = { fontFamily: '"Noto Sans TC", sans-serif', fontSize: '20px', fontStyle: '900', color: '#fff', stroke: '#4a3a99', strokeThickness: 5 };
+  var C = TD.CFG, M = TD.MAP, W = C.W;
+  var FONT = '"Noto Sans TC", sans-serif';
+  var TXT = { fontFamily: FONT, fontSize: '20px', fontStyle: '900', color: '#fff', stroke: '#4a3a99', strokeThickness: 5 };
+  var MTXT = { fontFamily: FONT, fontSize: '14px', fontStyle: '900', color: '#fff', stroke: '#4a3a99', strokeThickness: 4 };
+  var NTXT = { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#4a3a99' };
+  var SLOT_W = 64, SLOT_H = 88, GAP = 8;
 
   TD.Towers = function (scene) {
     this.s = scene; this.dirty = true;
@@ -11,8 +16,10 @@
     M.pads.forEach(function (pt, i) {
       var x = pt[0], y = pt[1];
       var p = {
-        id: i, x: x, y: y, lvl: 0, nextShot: 0, scanAt: 0, target: null, tgen: 0, kick: 0, shake: 0, key: '',
+        id: i, x: x, y: y, lvl: 0, type: 0, nextShot: 0, scanAt: 0, target: null, tgen: 0, kick: 0, shake: 0, key: '', base: 1,
+        plate: scene.add.image(x, y, 'a', 'plate').setScale(0.74).setDepth(1.6),
         ring: scene.add.image(x, y, 'a', 'ring').setScale(0.62).setDepth(2),
+        glow: scene.add.image(x, y - 22, 'a', 'dot').setDepth(9).setBlendMode(Phaser.BlendModes.ADD).setVisible(false),
         img: scene.add.image(x, y + 10, 'a', 'tower1').setOrigin(0.5, 0.8).setDepth(10 + y / 1000).setVisible(false),
         coin: scene.add.image(x - 24, y + 40, 'a', 'coin').setScale(0.42).setDepth(12),
         label: scene.add.text(x + 14, y + 40, '', TXT).setOrigin(0.5).setDepth(12),
@@ -21,52 +28,152 @@
       p.zone.on('pointerdown', function () { self.tap(i); });
       self.pads.push(p);
     });
-    for (var k = 0; k < 40; k++) {
+    for (var k = 0; k < 48; k++) {
       this.bullets.push({
-        on: false, t: 0, dur: 150, sx: 0, sy: 0, tg: null, gen: 0, dmg: 1,
+        on: false, t: 0, dur: 150, sx: 0, sy: 0, tg: null, gen: 0, kind: 'single', cfg: null, ti: 0,
         img: scene.add.image(0, 0, 'a', 'dot').setDepth(45).setVisible(false)
       });
     }
+    this.buildMenu();
+    scene.input.on('pointerdown', function (ptr, over) { if (self.menu.open && over.length === 0) self.closeMenu(); });
   };
 
   TD.Towers.prototype.reset = function () {
+    this.closeMenu();
     this.pads.forEach(function (p) {
-      p.lvl = 0; p.target = null; p.kick = 0; p.shake = 0; p.key = '';
-      p.img.setVisible(false);
+      p.lvl = 0; p.type = 0; p.target = null; p.kick = 0; p.shake = 0; p.key = ''; p.nextShot = 0;
+      p.img.setVisible(false); p.glow.setVisible(false);
     });
     this.bullets.forEach(function (b) { b.on = false; b.img.setVisible(false); });
     this.dirty = true;
   };
 
-  TD.Towers.prototype.costOf = function (p) {
-    return p.lvl === 0 ? C.buildCost : (p.lvl < 3 ? C.upCost[p.lvl - 1] : 0);
+  /* ---------- 選塔選單 ---------- */
+  TD.Towers.prototype.buildMenu = function () {
+    var s = this.s, self = this, n = C.towers.length;
+    var m = this.menu = { open: false, pad: null, t: 0, x0: 0, y0: 0, slots: [] };
+    m.bg = s.add.graphics().setDepth(70).setVisible(false);
+    for (var i = 0; i < n; i++) {
+      (function (i) {
+        var sl = {
+          icon: s.add.image(0, 0, 'a', C.towers[i].frames[0]).setDepth(72).setVisible(false),
+          cost: s.add.text(0, 0, '', MTXT).setOrigin(0.5).setDepth(72).setVisible(false),
+          name: s.add.text(0, 0, C.towers[i].name, NTXT).setOrigin(0.5).setDepth(72).setVisible(false),
+          coin: s.add.image(0, 0, 'a', 'coin').setScale(0.34).setDepth(72).setVisible(false),
+          zone: s.add.zone(0, 0, SLOT_W, SLOT_H).setDepth(73).setInteractive()
+        };
+        sl.zone.input.enabled = false;
+        sl.zone.on('pointerdown', function () { self.buildType(i); });
+        m.slots.push(sl);
+      })(i);
+    }
   };
+
+  TD.Towers.prototype.openMenu = function (p) {
+    var m = this.menu, n = C.towers.length, total = SLOT_W * n + GAP * (n - 1) + 16;
+    m.open = true; m.pad = p; m.t = 0;
+    m.x0 = Math.max(6, Math.min(W - 6 - total, p.x - total / 2));
+    m.y0 = p.y - 138 >= 66 ? p.y - 138 : p.y + 62;
+    var g = m.bg.clear().setVisible(true);
+    g.fillStyle(0x2c2a55, 0.18).fillRoundedRect(m.x0 + 2, m.y0 + 5, total, SLOT_H + 16, 16);
+    g.fillStyle(0xffffff, 0.97).fillRoundedRect(m.x0, m.y0, total, SLOT_H + 16, 16);
+    g.lineStyle(3, 0xcdbbff, 1).strokeRoundedRect(m.x0, m.y0, total, SLOT_H + 16, 16);
+    for (var i = 0; i < n; i++) {
+      var sl = m.slots[i], cx = m.x0 + 8 + SLOT_W / 2 + i * (SLOT_W + GAP), cy = m.y0 + 8 + SLOT_H / 2;
+      var fr = sl.icon.scene.textures.getFrame('a', C.towers[i].frames[0]);
+      sl.icon.setPosition(cx, cy - 12).setScale(44 / fr.height).setVisible(true);
+      sl.name.setPosition(cx, cy + 14).setVisible(true);
+      sl.coin.setPosition(cx - 14, cy + 32).setVisible(true);
+      sl.cost.setPosition(cx + 6, cy + 32).setText(C.towers[i].cost).setVisible(true);
+      sl.zone.setPosition(cx, cy); sl.zone.input.enabled = true;
+    }
+    this.refreshMenu();
+    TD.audio.unlock();
+    TD.emit('menu', true);
+  };
+  TD.Towers.prototype.refreshMenu = function () {
+    var m = this.menu;
+    if (!m.open) return;
+    for (var i = 0; i < m.slots.length; i++) {
+      var can = TD.state.coins >= C.towers[i].cost, sl = m.slots[i];
+      sl.cost.setColor(can ? '#ffffff' : '#ffb0bb');
+      sl.icon.setAlpha(can ? 1 : 0.5);
+      sl.coin.setAlpha(can ? 1 : 0.6);
+    }
+  };
+  TD.Towers.prototype.closeMenu = function () {
+    var m = this.menu;
+    if (!m.open) return;
+    m.open = false; m.pad = null; m.bg.setVisible(false);
+    m.slots.forEach(function (sl) {
+      sl.icon.setVisible(false); sl.cost.setVisible(false); sl.name.setVisible(false); sl.coin.setVisible(false);
+      sl.zone.input.enabled = false;
+    });
+    TD.emit('menu', false);
+  };
+  TD.Towers.prototype.menuSlotPos = function (i) {     // 測試用：選單第 i 格的戰場座標
+    var s = this.menu.slots[i];
+    return { x: s.zone.x, y: s.zone.y };
+  };
+
+  /* ---------- 蓋塔／升級 ---------- */
+  TD.Towers.prototype.costOf = function (p) {
+    return p.lvl > 0 && p.lvl < 3 ? C.towers[p.type].up[p.lvl - 1] : 0;
+  };
+  TD.Towers.prototype.cfgOf = function (p) { return C.towers[p.type].tiers[p.lvl - 1]; };
 
   TD.Towers.prototype.tap = function (i) {
     var S = TD.state;
     if (!S.running || S.paused) return;
     TD.audio.unlock();
-    var p = this.pads[i], cost = this.costOf(p);
+    var p = this.pads[i];
+    if (p.lvl === 0) {
+      if (this.menu.open && this.menu.pad === p) this.closeMenu(); else this.openMenu(p);
+      return;
+    }
+    this.closeMenu();
+    var cost = this.costOf(p);
     if (!cost) return;
-    if (!TD.spend(cost)) { p.shake = 1; this.dirty = true; TD.audio.deny(); TD.emit('deny'); return; }
-    var first = p.lvl === 0;
+    if (!TD.spend(cost)) { this.deny(p); return; }
     p.lvl++;
     this.show(p);
     p.kick = 1.6;
-    var fx = this.s.parts;
-    fx.burst(p.x, p.y - 10, first ? 10 : 16, 0xffd23f, 150, 'star');
-    fx.burst(p.x, p.y - 10, 8, 0xb79cff, 120, 'dot');
-    if (p.lvl === 3) fx.burst(p.x, p.y - 30, 14, 0xffffff, 190, 'star');
-    if (first) { S.built++; TD.audio.build(); TD.emit('built'); } else { TD.audio.upgrade(); TD.emit('upgrade'); }
+    this.celebrate(p, false);
+    TD.audio.upgrade(); TD.emit('upgrade');
     this.dirty = true;
   };
-
+  TD.Towers.prototype.buildType = function (ti) {
+    var p = this.menu.pad, T = C.towers[ti];
+    if (!p) return;
+    if (!TD.spend(T.cost)) { this.deny(p); return; }
+    this.closeMenu();
+    p.type = ti; p.lvl = 1;
+    this.show(p);
+    p.kick = 1.6;
+    this.celebrate(p, true);
+    TD.state.built++;
+    TD.audio.build(); TD.emit('built');
+    this.dirty = true;
+  };
+  TD.Towers.prototype.deny = function (p) {
+    p.shake = 1; this.dirty = true; TD.audio.deny(); TD.emit('deny');
+  };
+  TD.Towers.prototype.celebrate = function (p, first) {
+    var fx = this.s.parts, T = C.towers[p.type];
+    fx.burst(p.x, p.y - 10, first ? 10 : 16, 0xffd23f, 150, 'star');
+    fx.burst(p.x, p.y - 10, 8, T.glow, 120, 'dot');
+    if (p.lvl === 3) fx.burst(p.x, p.y - 30, 14, 0xffffff, 190, 'star');
+  };
   TD.Towers.prototype.show = function (p) {
-    p.img.setFrame('tower' + p.lvl).setVisible(true);
+    var T = C.towers[p.type];
+    p.img.setFrame(T.frames[p.lvl - 1]).setVisible(true);
     p.base = C.towerH[p.lvl - 1] / p.img.height;
     p.img.setScale(p.base);
+    p.glow.setTint(T.glow).setVisible(true);
+    p.target = null; p.nextShot = 0;
   };
 
+  /* ---------- 索敵與開火 ---------- */
   TD.Towers.prototype.inRange = function (p, b, r) {
     var dx = b.img.x - p.x, dy = b.img.y - p.y;
     return dx * dx + dy * dy <= r * r;
@@ -74,34 +181,39 @@
   function overkill(b) { return b.type !== 'boss' && b.pend >= b.layers; }
 
   TD.Towers.prototype.scan = function (p, r) {
-    var best = null, bs = -1, list = this.s.balloons;
+    var best = null, bs = -1, list = this.s.balloons, frost = C.towers[p.type].kind === 'slow', gt = this.s.gt;
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
       if (!b.active || overkill(b) || b.s <= 0 || !this.inRange(p, b, r)) continue;
-      if (b.s > bs) { bs = b.s; best = b; }
+      var sc = b.s - (frost && gt < b.slowUntil ? 400 : 0);   // 冰霜塔優先打還沒被減速的
+      if (sc > bs) { bs = sc; best = b; }
     }
     return best;
   };
 
   TD.Towers.prototype.fire = function (p, tg, cfg) {
+    var T = C.towers[p.type], shot = T.shot[p.lvl - 1], fx = this.s.parts;
+    p.kick = 1;
+    fx.burst(p.x, p.y - 48, 2, shot, 60, 'star');
+    if (T.kind === 'chain') { this.s.chainStrike(p, tg, cfg, shot); return true; }
     var k, bl = null;
     for (k = 0; k < this.bullets.length; k++) if (!this.bullets[k].on) { bl = this.bullets[k]; break; }
     if (!bl) return false;
-    bl.on = true; bl.t = 0; bl.dur = 150; bl.sx = p.x; bl.sy = p.y - 46; bl.tg = tg; bl.gen = tg.gen; bl.dmg = cfg.dmg;
-    bl.img.setTint(cfg.shot).setScale(0.55 + 0.1 * p.lvl).setPosition(bl.sx, bl.sy).setVisible(true);
+    bl.on = true; bl.t = 0; bl.sx = p.x; bl.sy = p.y - 46; bl.ex = tg.img.x; bl.ey = tg.img.y; bl.tg = tg; bl.gen = tg.gen; bl.kind = T.kind; bl.cfg = cfg;
+    bl.dur = T.kind === 'splash' ? 260 : 150;
+    bl.img.setTint(shot).setScale(T.kind === 'splash' ? 0.95 : 0.55 + 0.1 * p.lvl).setPosition(bl.sx, bl.sy).setVisible(true);
     tg.pend += cfg.dmg;
-    p.kick = 1;
     return true;
   };
 
   TD.Towers.prototype.update = function (time, dt, gw, canShoot) {
     var S = TD.state, heat = C.heat[TD.heatTier()], i;
-    var tint = S.coins;
     for (i = 0; i < this.pads.length; i++) {
-      var p = this.pads[i], cost = this.costOf(p), can = cost > 0 && S.coins >= cost;
-      // 圓台：買得起就發金光呼吸，買不起變淡
-      p.ring.setTint(cost === 0 ? 0x9fe8ff : (can ? 0xffd23f : 0xffffff))
-        .setAlpha(cost === 0 ? 0.2 : (can ? 0.62 + 0.3 * gw : 0.32));
+      var p = this.pads[i], can = p.lvl === 0 ? S.coins >= C.towers[0].cost : (this.costOf(p) > 0 && S.coins >= this.costOf(p));
+      var maxed = p.lvl === 3;
+      // 圓台：買得起就發金光呼吸，買不起變淡；蓋滿的變成淡淡的底座光
+      p.ring.setTint(maxed ? 0x9fe8ff : (can ? 0xffd23f : 0xffffff))
+        .setAlpha(maxed ? 0.2 : (can ? 0.62 + 0.3 * gw : 0.32));
       if (p.shake > 0) { p.shake = Math.max(0, p.shake - dt * 0.004); p.ring.x = p.x + Math.sin(time * 0.06) * p.shake * 6; }
       else p.ring.x = p.x;
       if (p.lvl > 0) {
@@ -109,8 +221,10 @@
         var k = p.kick;
         p.img.setScale(p.base * (1 - k * 0.07), p.base * (1 + k * 0.1));
         p.img.y = p.y + 10 + Math.sin(time * 0.003 + p.id * 1.9) * 1.6;
+        p.glow.setPosition(p.x, p.img.y - 24).setScale(2.6 + 0.35 * Math.sin(time * 0.004 + p.id) + p.lvl * 0.4)
+          .setAlpha((0.2 + 0.07 * p.lvl) * (0.8 + 0.2 * gw));
         if (canShoot && time >= p.nextShot) {
-          var cfg = C.tower[p.lvl - 1], tg = p.target;
+          var cfg = this.cfgOf(p), tg = p.target;
           if (!(tg && tg.active && tg.gen === p.tgen && !overkill(tg) && this.inRange(p, tg, cfg.range))) {
             if (time < p.scanAt) continue;
             p.scanAt = time + 120 + p.id * 15;
@@ -123,7 +237,7 @@
       }
     }
     this.updateBullets(dt);
-    if (this.dirty) this.refreshLabels();
+    if (this.dirty) { this.refreshLabels(); this.refreshMenu(); }
   };
 
   TD.Towers.prototype.updateBullets = function (dt) {
@@ -134,27 +248,40 @@
       var tg = b.tg;
       if (b.t >= b.dur) {
         b.on = false; b.img.setVisible(false);
-        tg.pend = Math.max(0, tg.pend - b.dmg);
-        if (tg.active && tg.gen === b.gen) this.s.damage(tg, b.dmg);
+        tg.pend = Math.max(0, tg.pend - b.cfg.dmg);
+        var alive = tg.active && tg.gen === b.gen;
+        if (b.kind === 'splash') this.s.explode(alive ? tg.img.x : b.ex, alive ? tg.img.y : b.ey, b.cfg);
+        else if (alive) {
+          this.s.damage(tg, b.cfg.dmg);
+          if (b.kind === 'slow' && tg.active) this.s.applySlow(tg, b.cfg.slow, b.cfg.slowMs);
+        }
         continue;
       }
       var e = b.t / b.dur;
-      b.img.x = b.sx + (tg.img.x - b.sx) * e;
-      b.img.y = b.sy + (tg.img.y - b.sy) * e;
+      if (tg.active && tg.gen === b.gen) { b.ex = tg.img.x; b.ey = tg.img.y; }   // 目標沒了就飛向它最後的位置
+      b.img.x = b.sx + (b.ex - b.sx) * e;
+      b.img.y = b.sy + (b.ey - b.sy) * e - (b.kind === 'splash' ? Math.sin(e * 3.14) * 34 : 0);
     }
   };
 
   TD.Towers.prototype.refreshLabels = function () {
     this.dirty = false;
-    var S = TD.state;
-    for (var i = 0; i < this.pads.length; i++) {
-      var p = this.pads[i], cost = this.costOf(p), can = S.coins >= cost;
-      var key = p.lvl + '|' + (can ? 1 : 0);
+    var S = TD.state, minCost = C.towers[0].cost, i;
+    for (i = 1; i < C.towers.length; i++) minCost = Math.min(minCost, C.towers[i].cost);
+    for (i = 0; i < this.pads.length; i++) {
+      var p = this.pads[i], cost = this.costOf(p);
+      var can = p.lvl === 0 ? S.coins >= minCost : S.coins >= cost;
+      var key = p.lvl + '|' + p.type + '|' + (can ? 1 : 0);
       if (key === p.key) continue;
       p.key = key;
-      if (!cost) { p.label.setVisible(false); p.coin.setVisible(false); continue; }
-      p.label.setVisible(true).setText((p.lvl ? '▲' : '') + cost).setColor(can ? '#ffffff' : '#ffc2cb');
-      p.coin.setVisible(true).setAlpha(can ? 1 : 0.6);
+      if (p.lvl === 3) { p.label.setVisible(false); p.coin.setVisible(false); continue; }
+      if (p.lvl === 0) {
+        p.label.setVisible(true).setText('蓋塔').setColor(can ? '#ffffff' : '#ffc2cb').setX(p.x);
+        p.coin.setVisible(false);
+      } else {
+        p.label.setVisible(true).setText('▲' + cost).setColor(can ? '#ffffff' : '#ffc2cb').setX(p.x + 14);
+        p.coin.setVisible(true).setAlpha(can ? 1 : 0.6);
+      }
     }
   };
 })();

@@ -18,7 +18,7 @@
 
   var btn = document.getElementById('btnStart'), again = document.getElementById('btnAgain');
   btn.disabled = true; btn.textContent = '載入中…';
-  TD.on('ready', function () { btn.disabled = false; btn.textContent = '開始闖關'; });
+  TD.on('ready', function () { btn.disabled = false; btn.textContent = '開始遊戲'; });
 
   TD.start = function () {
     TD.audio.unlock();

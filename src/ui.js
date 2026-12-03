@@ -36,6 +36,102 @@
     }
   }
 
+  /* ---- 小工具：用圖集裁出圖示、建立元素（全部走 textContent，不拼 HTML 字串） ---- */
+  function mk(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function sprite(frame, h) {
+    var f = TD.ATLAS.frames[frame], d = mk('span', 'spr');
+    if (!f) return d;
+    var r = f.frame, sc = h / r.h, S = TD.ATLAS.meta.size;
+    d.style.cssText = 'display:inline-block;width:' + (r.w * sc) + 'px;height:' + h + 'px;background-image:url(assets/atlas.png);' +
+      'background-size:' + (S.w * sc) + 'px ' + (S.h * sc) + 'px;background-position:' + (-r.x * sc) + 'px ' + (-r.y * sc) + 'px';
+    return d;
+  }
+  function mockRow() { return mk('div', 'mock'); }
+
+  /* ---- 遊戲說明（4 頁） ---- */
+  var HOW = [
+    { t: '答題賺金幣', body: function (b) {
+      b.appendChild(mk('p', '', '畫面下方是乘法題，選對答案就會拿到金幣，連續答對還有加成。'));
+      var m = mockRow(); m.appendChild(mk('div', 'mq', '7 × 8 = ?'));
+      var o = mk('div', 'mo ok', '56'); m.appendChild(o); m.appendChild(mk('div', 'mo', '48')); b.appendChild(m);
+      var c = mockRow(); c.appendChild(sprite('coin', 34)); c.appendChild(mk('span', '', '＋ 金幣，拿去蓋塔、升級'));
+      b.appendChild(c);
+      b.appendChild(mk('p', '', '答錯不會扣血，但金幣只有一半，會看到正確答案。'));
+    } },
+    { t: '蓋塔與升級', body: function (b) {
+      b.appendChild(mk('p', '', '點發光的圓台，挑一種塔來蓋；蓋好的塔再點一下就能升級，最高 3 階。'));
+      var g = mk('div', 'tgrid');
+      C.towers.forEach(function (T) {
+        var card = mk('div', 'tcard'); card.appendChild(sprite(T.frames[1], 56));
+        var tx = mk('div'); tx.appendChild(mk('div', 'nm', T.name)); tx.appendChild(mk('div', 'ds', T.desc));
+        card.appendChild(tx); g.appendChild(card);
+      });
+      b.appendChild(g);
+      b.appendChild(mk('p', '', '不同的氣球要搭配不同的塔，多試幾種組合！'));
+    } },
+    { t: '連擊讓塔更強', body: function (b) {
+      b.appendChild(mk('p', '', '連續答對 5 題，水晶點燃；10 題，暴走！所有塔都會打得更快。'));
+      var m = mockRow(); m.style.flexDirection = 'column'; m.style.alignItems = 'stretch';
+      var b1 = mk('div', 'bar hot'), i1 = mk('i'); i1.style.width = '55%'; b1.appendChild(i1);
+      var b2 = mk('div', 'bar fire'), i2 = mk('i'); i2.style.width = '100%'; b2.appendChild(i2);
+      m.appendChild(b1); m.appendChild(b2); b.appendChild(m);
+      b.appendChild(mk('p', '', '超過 12 秒沒答題，連擊會慢慢退掉，記得常常答題。'));
+      var r = mockRow(); r.appendChild(sprite('balloon_r', 54)); r.appendChild(sprite('crown', 26));
+      r.appendChild(mk('span', '', '答錯的題目，氣球會戴上小皇冠'));
+      b.appendChild(r);
+      b.appendChild(mk('p', '', '幾題後同一題會變成「復仇題」，答對得 3 倍金幣，還能轟飛皇冠氣球。'));
+    } },
+    { t: 'Boss 與弱點題', body: function (b) {
+      var r = mockRow(); r.appendChild(sprite('boss', 84)); r.appendChild(sprite('shield', 72)); b.appendChild(r);
+      b.appendChild(mk('p', '', '第 8 波有 Boss，它的護盾會擋掉大部分攻擊。'));
+      var m = mockRow(); m.appendChild(mk('div', 'mq gold', '6 × 9 = ?')); b.appendChild(m);
+      b.appendChild(mk('p', '', '看到「金色題目」就是弱點題，答對才能破盾，趁機全力輸出！'));
+      b.appendChild(mk('p', '', 'Boss 衝過終點，這一關就失敗了，加油！'));
+    } }
+  ];
+  var howPage = 0, howFromGame = false, howWasPaused = false;
+  function renderHow() {
+    var p = HOW[howPage], body = $('howBody'), dots = $('howDots');
+    $('howTitle').textContent = p.t;
+    body.textContent = ''; p.body(body); body.scrollTop = 0;
+    dots.textContent = '';
+    HOW.forEach(function (_, i) { dots.appendChild(mk('i', i === howPage ? 'on' : '')); });
+    $('btnPrev').style.visibility = howPage === 0 ? 'hidden' : 'visible';
+    $('btnNext').textContent = howPage === HOW.length - 1 ? '知道了' : '下一頁';
+  }
+  U.openHow = function (fromGame) {
+    howFromGame = !!(fromGame && TD.state.running);
+    if (howFromGame) { howWasPaused = TD.state.paused; TD.state.paused = true; }
+    howPage = 0; renderHow();
+    $('scrHow').classList.add('show');
+  };
+  U.closeHow = function () {
+    $('scrHow').classList.remove('show');
+    if (howFromGame) { TD.state.paused = howWasPaused; howFromGame = false; }
+  };
+
+  /* ---- 歡迎畫面：漂浮氣球 ---- */
+  function floaters() {
+    var box = $('floaters'), names = ['balloon_r', 'balloon_b', 'balloon_g', 'balloon_y'];
+    for (var i = 0; i < 9; i++) {
+      var h = 52 + (i * 37) % 40, s = sprite(names[i % 4], h);
+      s.classList.add('fl');
+      s.style.left = (4 + (i * 11.3) % 88) + '%';
+      s.style.animationDuration = (11 + (i * 3) % 8) + 's';
+      s.style.animationDelay = '-' + ((i * 2.7) % 12) + 's';
+      box.appendChild(s);
+    }
+  }
+  function updateBest() {
+    var best = +(TD.store.get('td_best') || 0);
+    $('bestLine').textContent = best ? '最佳成績　' + '⭐'.repeat(best) : '';
+  }
+
   function stars(n) {
     var s = '';
     for (var i = 0; i < 3; i++) s += '<span class="' + (i < n ? '' : 'off') + '">⭐</span>';
@@ -66,8 +162,18 @@
     el.coin = $('hudCoin'); el.life = $('hudLife'); el.wave = $('hudWave');
     el.cbar = $('comboBar'); el.cfill = $('comboFill'); el.ctext = $('comboText');
     el.hint = $('hint'); el.banner = $('banner'); el.edge = $('edge'); el.panel = $('panel');
-    var best = +(TD.store.get('td_best') || 0);
-    $('bestLine').textContent = best ? '最佳成績　' + '⭐'.repeat(best) : '';
+    floaters(); updateBest();
+    $('btnHow').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(false); });
+    $('btnHelp').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(true); });
+    $('btnHowClose').addEventListener('pointerdown', function (e) { e.preventDefault(); U.closeHow(); });
+    $('btnPrev').addEventListener('pointerdown', function (e) { e.preventDefault(); if (howPage > 0) { howPage--; renderHow(); } });
+    $('btnNext').addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (howPage < HOW.length - 1) { howPage++; renderHow(); } else U.closeHow();
+    });
+    $('btnHome').addEventListener('pointerdown', function (e) {
+      e.preventDefault(); $('scrEnd').classList.remove('show'); updateBest(); $('scrStart').classList.add('show');
+    });
 
     TD.on('hud', function () { if (!dirty) { dirty = true; requestAnimationFrame(flush); } });
     TD.on('coinarrive', function () {
@@ -113,7 +219,7 @@
   };
 
   U.beginRun = function () {
-    $('scrStart').classList.remove('show'); $('scrEnd').classList.remove('show');
+    $('scrStart').classList.remove('show'); $('scrEnd').classList.remove('show'); $('scrHow').classList.remove('show');
     el.panel.classList.remove('clutch', 'weak', 'bounty');
     shown = {};
     flush();

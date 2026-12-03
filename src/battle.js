@@ -26,11 +26,13 @@
       this.flyers = new TD.Flyers(this, 14, 56);
 
       this.balloons = [];
-      for (i = 0; i < 60; i++) {
+      for (i = 0; i < 80; i++) {
         this.balloons.push({
           img: this.add.image(0, 0, 'a', 'balloon').setOrigin(0.5, 0.6).setDepth(40).setVisible(false),
           active: false, gen: 0, s: 0, idx: 0, layers: 0, type: 'n', hp: 0, maxHp: 0, pend: 0,
-          phase: Math.random() * 6.28, sq: 0, base: 0.5, stunUntil: 0, crown: null, shieldOn: false, reopenAt: 0
+          phase: Math.random() * 6.28, sq: 0, base: 0.5, stunUntil: 0, crown: null, shieldOn: false, reopenAt: 0,
+          slowUntil: 0, slowMul: 1, slowOn: false,
+          shadow: this.add.image(0, 0, 'a', 'cloud').setTint(0x1d3a2a).setAlpha(0.3).setDepth(39).setVisible(false)
         });
       }
       this.crowns = [];
@@ -38,6 +40,11 @@
       this.shield = this.add.image(0, 0, 'a', 'shield').setScale(0.9).setDepth(42).setVisible(false);
       this.bossBar = this.add.graphics().setDepth(43);
       this.boss = null;
+      this.boltGfx = this.add.graphics().setDepth(46);
+      this.bolts = [];
+      for (i = 0; i < 8; i++) this.bolts.push({ n: 0, x: new Float32Array(16), y: new Float32Array(16), life: 0, col: 0xffe84d });
+      this.boltI = 0; this._chain = [];
+      this.add.image(270, 360, 'a', 'vignette').setDisplaySize(C.W, C.H).setDepth(58).setAlpha(0.5);
 
       this.input.addPointer(2);
       TD.Quality.onChange(function (lv) { self.parts.limit = [64, 40, 20, 8][lv]; });
@@ -58,7 +65,8 @@
 
     /* ---- 開局／重來 ---- */
     startRun() {
-      this.balloons.forEach(function (b) { b.active = false; b.img.setVisible(false); });
+      this.balloons.forEach(function (b) { b.active = false; b.slowOn = false; b.img.setVisible(false); b.shadow.setVisible(false); });
+      this.bolts.forEach(function (b) { b.life = 0; });
       this.crowns.forEach(function (c) { c.used = false; c.img.setVisible(false); });
       this.towers.reset();
       this.parts.clear(); this.floats.clear(); this.flyers.clear();
@@ -95,8 +103,9 @@
       }
       this.wc += dt;
       while (this.si < this.list.length && this.list[this.si].t <= this.wc) {
-        var e = this.list[this.si++];
-        this.spawn(e.type, e.layer);
+        var e = this.list[this.si];
+        if (!this.spawn(e.type, e.layer)) break;
+        this.si++;
       }
       if (this.si >= this.list.length) {
         if (this.waveIdx < C.waves.length - 1) {
@@ -115,8 +124,9 @@
     spawn(type, layer) {
       var b = null, k;
       for (k = 0; k < this.balloons.length; k++) if (!this.balloons[k].active) { b = this.balloons[k]; break; }
-      if (!b) return;
+      if (!b) return false;         // 池子滿了：回傳 false，讓出怪稍後再試，不能憑空少一顆
       b.active = true; b.gen++; b.type = type; b.s = 0; b.idx = 0; b.pend = 0; b.sq = 0; b.stunUntil = 0;
+      b.slowOn = false; b.slowUntil = 0; b.slowMul = 1;
       if (type === 'boss') {
         b.layers = 1; b.hp = b.maxHp = C.boss.hp; b.base = 0.64; b.shieldOn = true; b.reopenAt = 0;
         b.img.setFrame('boss').clearTint().setOrigin(0.5, 0.5);
@@ -133,6 +143,9 @@
         b.img.setFrame('balloon').setTint(C.layerTint[layer]).setOrigin(0.5, 0.6);
       }
       b.img.setPosition(PATH[0][0], PATH[0][1]).setScale(b.base).setAlpha(1).setVisible(true).setActive(true);
+      var ss = type === 'boss' ? 0.62 : 0.26 * (b.base / 0.5);
+      b.shadow.setScale(ss, ss * 0.6).setVisible(true);
+      return true;
     }
 
     moveBalloons(time, dt) {
@@ -142,6 +155,9 @@
         if (!b.active) continue;
         var sp = b.type === 'boss' ? C.boss.speed : (b.type === 'lucky' ? C.lucky.speed : C.layerSpeed[b.layers]);
         if (b.type === 'boss' && time < b.stunUntil) sp = 0;
+        if (b.slowOn) {
+          if (time >= b.slowUntil) { b.slowOn = false; this.retint(b); } else sp *= b.slowMul;
+        }
         b.s += sp * d;
         if (b.s >= TOTAL) { this.leak(b); continue; }
         while (b.idx < N - 2 && CUM[b.idx + 1] < b.s) b.idx++;
@@ -153,6 +169,7 @@
         img.rotation = Math.sin(time * 0.005 + b.phase) * (b.type === 'boss' ? 0.04 : 0.09);
         if (b.sq > 0) b.sq = Math.max(0, b.sq - dt * 0.006);
         img.setScale(b.base * (1 + b.sq * 0.28), b.base * (1 - b.sq * 0.2));
+        b.shadow.setPosition(x + 6, y + (b.type === 'boss' ? 44 : 26));
         if (b.crown) b.crown.img.setPosition(x, y - 46 * b.base / 0.5);
       }
     }
@@ -173,8 +190,82 @@
         TD.audio.pop();
         TD.addCoins(C.popCoin);
         if (b.layers <= 0) { this.kill(b); return; }
-        if (b.type !== 'lucky') b.img.setTint(C.layerTint[b.layers]);
+        this.retint(b);
       }
+    }
+
+    /* ---- 特殊攻擊：減速、濺射、連鎖 ---- */
+    retint(b) {
+      if (b.type === 'boss') return;
+      var c = b.type === 'lucky' ? 0xffc83d : C.layerTint[b.layers];
+      if (b.slowOn) {                       // 被減速時整顆偏冰藍
+        var r = ((c >> 16) & 255) * 0.45 + 0x8f * 0.55, g = ((c >> 8) & 255) * 0.45 + 0xd8 * 0.55, bl = (c & 255) * 0.45 + 0xff * 0.55;
+        c = (r << 16) | (g << 8) | bl;
+      }
+      b.img.setTint(c);
+    }
+    applySlow(b, mul, ms) {
+      if (b.type === 'boss') mul = 1 - (1 - mul) * 0.5;      // Boss 只吃一半減速
+      if (!b.slowOn || mul <= b.slowMul) b.slowMul = mul;
+      b.slowUntil = Math.max(b.slowUntil, this.gt + ms);
+      if (!b.slowOn) { b.slowOn = true; this.retint(b); }
+      this.parts.burst(b.img.x, b.img.y, 3, 0xbfeaff, 70, 'dot');
+    }
+    explode(x, y, cfg) {
+      var r2 = cfg.splash * cfg.splash;
+      this.parts.burst(x, y, 10, 0xff9a4d, 170, 'dot');
+      this.parts.burst(x, y, 4, 0xffe27a, 130, 'star');
+      for (var k = 0; k < this.balloons.length; k++) {
+        var b = this.balloons[k];
+        if (!b.active) continue;
+        var dx = b.img.x - x, dy = b.img.y - y;
+        if (dx * dx + dy * dy <= r2) this.damage(b, cfg.dmg);
+      }
+      this.cameras.main.shake(70, 0.0025);
+    }
+    chainStrike(p, tg, cfg, col) {
+      var list = this._chain, cur = tg, k, j;
+      list.length = 0; list.push(tg);
+      for (k = 1; k < cfg.chain; k++) {
+        var best = null, bd = cfg.chainR * cfg.chainR;
+        for (j = 0; j < this.balloons.length; j++) {
+          var b = this.balloons[j];
+          if (!b.active || list.indexOf(b) >= 0) continue;
+          var dx = b.img.x - cur.img.x, dy = b.img.y - cur.img.y, d2 = dx * dx + dy * dy;
+          if (d2 < bd) { bd = d2; best = b; }
+        }
+        if (!best) break;
+        list.push(best); cur = best;
+      }
+      var bo = this.bolts[this.boltI = (this.boltI + 1) % this.bolts.length], n = 0, px = p.x, py = p.y - 50;
+      bo.col = col; bo.life = 150;
+      bo.x[n] = px; bo.y[n] = py; n++;
+      for (k = 0; k < list.length && n < 13; k++) {
+        var tx = list[k].img.x, ty = list[k].img.y;
+        bo.x[n] = (px + tx) / 2 + (Math.random() - 0.5) * 16; bo.y[n] = (py + ty) / 2 + (Math.random() - 0.5) * 16; n++;
+        bo.x[n] = tx; bo.y[n] = ty; n++;
+        px = tx; py = ty;
+      }
+      bo.n = n;
+      var hit = list.slice();               // 先複製：傷害可能讓氣球被回收
+      for (k = 0; k < hit.length; k++) { this.damage(hit[k], cfg.dmg); if (hit[k].active) this.parts.burst(hit[k].img.x, hit[k].img.y, 2, col, 80, 'star'); }
+    }
+    drawBolts(dt) {
+      var g = this.boltGfx, any = false, i, k;
+      g.clear();
+      for (i = 0; i < this.bolts.length; i++) {
+        var b = this.bolts[i];
+        if (b.life <= 0) continue;
+        b.life -= dt; any = true;
+        var a = Math.max(0, b.life / 150);
+        g.lineStyle(5, b.col, 0.5 * a).beginPath().moveTo(b.x[0], b.y[0]);
+        for (k = 1; k < b.n; k++) g.lineTo(b.x[k], b.y[k]);
+        g.strokePath();
+        g.lineStyle(2, 0xffffff, a).beginPath().moveTo(b.x[0], b.y[0]);
+        for (k = 1; k < b.n; k++) g.lineTo(b.x[k], b.y[k]);
+        g.strokePath();
+      }
+      return any;
     }
 
     kill(b) {
@@ -187,7 +278,7 @@
       this.release(b);
     }
     release(b) {
-      b.active = false; b.img.setVisible(false);
+      b.active = false; b.img.setVisible(false); b.shadow.setVisible(false);
       if (b.crown) { b.crown.used = false; b.crown.img.setVisible(false); b.crown = null; }
     }
 
@@ -326,7 +417,7 @@
         this.clutchCheck(performance.now());
       }
       this.towers.update(time, dt, gw, run);
-      this.parts.update(dt); this.floats.update(dt);
+      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt);
       this.flyers.update(dt, function () { TD.emit('coinarrive'); });
       if (!run && this.over) this.moveBalloons(time, 0);
       this.jsMs += (performance.now() - t0 - this.jsMs) * 0.05;

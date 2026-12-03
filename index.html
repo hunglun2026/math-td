@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#bfe8d6">
+<title>九九水晶塔</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<div id="app">
+  <div id="battle">
+    <div id="hud">
+      <div class="chip" id="chipCoin"><span class="ico">🪙</span><b id="hudCoin">0</b></div>
+      <div class="chip" id="chipWave"><span id="hudWave">準備</span></div>
+      <div class="chip" id="chipLife"><span class="ico">❤️</span><b id="hudLife">20</b></div>
+      <button class="chip" id="btnSound" aria-label="音效">🔊</button>
+    </div>
+    <div id="comboBar"><i id="comboFill"></i><span id="comboText"></span></div>
+    <div id="hint"></div>
+    <div id="banner"></div>
+    <div id="edge"></div>
+    <div id="dbg"></div>
+  </div>
+  <div id="panel">
+    <div id="stemBox">
+      <span id="tag">能量校準</span>
+      <div id="stem">3 × 4 = ?</div>
+    </div>
+    <div id="opts">
+      <button class="opt" data-i="0"></button>
+      <button class="opt" data-i="1"></button>
+      <button class="opt" data-i="2"></button>
+      <button class="opt" data-i="3"></button>
+    </div>
+  </div>
+
+  <div class="screen show" id="scrStart">
+    <div class="card">
+      <div class="logo">九九水晶塔</div>
+      <p class="sub">答對乘法題賺金幣，蓋水晶塔守住氣球大軍</p>
+      <ul class="how">
+        <li><b>1</b>答對題目，金幣飛進口袋</li>
+        <li><b>2</b>點發光的圓台蓋塔，再點一次升級</li>
+        <li><b>3</b>連續答對會點燃水晶，打得更快</li>
+      </ul>
+      <button class="go" id="btnStart">開始闖關</button>
+      <div class="best" id="bestLine"></div>
+    </div>
+  </div>
+  <div class="screen" id="scrEnd">
+    <div class="card">
+      <div class="logo" id="endTitle">過關</div>
+      <div class="stars" id="endStars"></div>
+      <div class="stats" id="endStats"></div>
+      <div class="weak" id="endWeak"></div>
+      <button class="go" id="btnAgain">再玩一次</button>
+    </div>
+  </div>
+  <div class="screen" id="scrPause"><div class="card small"><div class="logo">暫停中</div><button class="go" id="btnResume">繼續</button></div></div>
+</div>
+
+<script src="lib/phaser.min.js"></script>
+<script src="assets/atlas.js"></script>
+<script src="assets/map.js"></script>
+<script src="src/config.js?v=1"></script>
+<script src="src/audio.js?v=1"></script>
+<script src="src/game.js?v=1"></script>
+<script src="src/quiz.js?v=1"></script>
+<script src="src/fx.js?v=1"></script>
+<script src="src/ambient.js?v=1"></script>
+<script src="src/towers.js?v=1"></script>
+<script src="src/battle.js?v=1"></script>
+<script src="src/ui.js?v=1"></script>
+<script src="src/main.js?v=1"></script>
+</body>
+</html>

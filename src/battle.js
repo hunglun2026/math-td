@@ -140,7 +140,8 @@
         TD.addCoins(wb); this.floats.spawn(C.W / 2, C.H * 0.46, '過波獎勵 +' + wb, '#ffe27a', 28);
       }
       W.groups.forEach(function (g) {
-        for (var k = 0; k < g.count; k++) { list.push({ t: t, type: g.type || 'n', layer: g.layer }); t += g.gap; }
+        var cnt = Math.round(g.count * (1 + ((C.pace.countMul || 1) - 1) * Math.min(1, n / 6)) * (C.pace.countMul ? 1 + 0.06 * TD.levelIndex : 1));        // 娛樂模式敵人更多，前幾波友善、第 6 波起達到完整倍率
+        for (var k = 0; k < cnt; k++) { list.push({ t: t, type: g.type || 'n', layer: g.layer }); t += g.gap; }
         t += 1200;
       });
       if (W.lucky) list.push({ t: 3000, type: 'lucky', layer: 2 });
@@ -214,7 +215,7 @@
       if (type === 'boss') {
         var bf = C.boss.frame && this.textures.getFrame('a', C.boss.frame) ? C.boss.frame : 'boss';
         var fh = this.textures.getFrame('a', bf).height;
-        b.layers = 1; b.hp = b.maxHp = C.boss.hp; b.shieldOn = C.pace.quiz !== false; b.reopenAt = 0;   // 娛樂模式沒有題目，Boss 沒有護盾
+        b.layers = 1; b.hp = b.maxHp = C.boss.hp * (C.pace.bossMul || 1); b.shieldOn = C.pace.quiz !== false; b.reopenAt = 0;   // 娛樂模式沒有題目，Boss 沒有護盾
         b.base = this.textures.getFrame('a', 'boss').height * 0.64 / fh;
         b.img.setFrame(bf).setOrigin(0.5, 0.5);
         this.boss = b; this.freezeAt = this.gt + 7000; this.summoned = false;
@@ -251,7 +252,7 @@
       var t = b.type;
       if (t === 'boss') return time < b.stunUntil ? 0 : C.boss.speed;
       if (t === 'lucky') return C.lucky.speed;
-      var sp = C.layerSpeed[Math.max(1, b.layers)];
+      var sp = C.layerSpeed[Math.max(1, b.layers)] * (1 + ((C.pace.speedMul || 1) - 1) * Math.min(1, Math.max(0, this.waveIdx) / 6));
       if (t === 'dash') {                // 每 4 秒暴衝 0.9 秒
         var ph = (time + b.phase * 640) % 4000;
         if (ph < 900) { sp *= 2.3; if (Math.random() < 0.25) this.parts.burst(b.img.x, b.img.y + 14, 1, 0xf0d9a0, 50, 'dot'); }

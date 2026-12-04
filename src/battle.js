@@ -60,9 +60,16 @@
       for (i = 0; i < 6; i++) this.scorch.push({ img: this.add.image(0, 0, 'a', 'cloud').setTint(0x1a0f08).setDepth(1.4).setVisible(false), life: 0 });
       this.scorchI = 0;
       this.focus = null;
-      this.input.on('pointerdown', function (ptr) { if (!self.collectPick(ptr.x, ptr.y)) self.tapFocus(ptr.x, ptr.y); });
+      this.input.on('pointerdown', function (ptr) { if (!self.collectOrb(ptr.x, ptr.y) && !self.collectPick(ptr.x, ptr.y)) self.tapFocus(ptr.x, ptr.y); });
       this.picks = [];                                                   // 娛樂模式：打倒氣球掉出的金幣，點一下撿起來
       for (i = 0; i < 24; i++) this.picks.push({ on: false, v: 0, life: 0, x: 0, y: 0, vy: 0, img: this.add.image(0, 0, 'a', 'coin').setDepth(52).setVisible(false) });
+      this.orbs = [];                                                    // 驚喜寶物：戰場上隨機浮出，點一下拿到
+      for (i = 0; i < 3; i++) this.orbs.push({
+        on: false, kind: '', life: 0, x: 0, y: 0, ph: 0,
+        glow: this.add.image(0, 0, 'a', 'dot').setDepth(51).setBlendMode(Phaser.BlendModes.ADD).setVisible(false),
+        img: this.add.image(0, 0, 'a', 'ico_bag').setDepth(53).setVisible(false)
+      });
+      this.orbQ = 0; this.orbAt = 0; this.streak = 0; this.lastKillAt = -9999; this.killE = 0;
       this.strikes = []; this.strikeGfx = this.add.graphics().setDepth(47);   // 大招落雷
       this.rays = this.add.graphics().setDepth(59.5).setBlendMode(Phaser.BlendModes.ADD).setVisible(false); this.rayT = 0; this.rayA = 0;
       this.slowT = 0;
@@ -107,6 +114,8 @@
       this.parts.clear(); this.floats.clear(); this.flyers.clear(); this.rings.clear();
       this.scorch.forEach(function (o) { o.life = 0; o.img.setVisible(false); });
       this.picks.forEach(function (o) { o.on = false; o.img.setVisible(false); });
+      this.orbs.forEach(function (o) { o.on = false; o.img.setVisible(false); o.glow.setVisible(false); });
+      this.orbQ = 0; this.orbAt = 0; this.streak = 0; this.lastKillAt = -9999; this.killE = 0;
       this.strikes.length = 0; this.strikeGfx.clear(); this.rayT = 0; this.rays.setVisible(false); this.slowT = 0;
       this.shield.setVisible(false); this.bossBar.clear(); this.boss = null;
       this.ambient.setWave(1, true);
@@ -120,6 +129,7 @@
     /* ---- 出怪節奏 ---- */
     startWave(n) {
       var W = C.waves[n], list = [], t = 0;
+      if (n > 0) { this.orbQ = C.pace.orbsPerWave || 1; this.orbAt = this.gt + 3500 + Math.random() * 4000; }   // 第 2 波起，每波浮出寶物
       if (n > 0 && C.pace.quiz === false) {                              // 娛樂模式：每打完一波有獎勵金幣
         var wb = C.pace.waveBonus + n * 6;
         TD.addCoins(wb); this.floats.spawn(C.W / 2, C.H * 0.46, '過波獎勵 +' + wb, '#ffe27a', 28);
@@ -315,6 +325,7 @@
         var tint = b.type === 'lucky' ? 0xffd23f : C.layerTint[b.layers];
         b.layers--;
         this.parts.burst(b.img.x, b.img.y - 6, 6, tint, 130, k === 0 ? 'dot' : 'star');
+        this.rings.spawn(b.img.x, b.img.y - 6, 4, 20 + k * 6, tint, 220, 2);
         TD.audio.pop(b.layers);
         TD.addCoins(C.popCoin);
         if (b.layers <= 0) { this.kill(b); return; }
@@ -470,7 +481,113 @@
       TD.audio.coin();
     }
 
+    killFx(b) {                            // 倒下的特效：依敵人種類換顏色，大隻的更誇張
+      var col = ({ slime: 0x7be07b, mini: 0x9bf08a, healer: 0x6bff9a, ghost: 0xd8f0ff, dash: 0xf0d9a0, fly: 0xff9a9a, lucky: 0xffd23f })[b.type] || C.layerTint[Math.max(1, b.maxL || 1)] || 0xffffff;
+      var big = (b.maxL || 1) >= 4 || b.type === 'healer';
+      this.parts.burst(b.img.x, b.img.y, big ? 16 : 10, col, big ? 210 : 170, 'dot');
+      this.parts.burst(b.img.x, b.img.y - 6, big ? 6 : 3, 0xffffff, 120, 'star');
+      this.rings.spawn(b.img.x, b.img.y, 6, big ? 56 : 38, col, 320, 4);
+      if (big) { this.rings.spawn(b.img.x, b.img.y, 4, 30, 0xffffff, 240, 3); this.cameras.main.shake(60, 0.0018); }
+    }
+    registerKill(b) {                      // 連殺：2.2 秒內連續打倒敵人；5、10、15、20、30、40、50 殺有提示（娛樂模式另有獎勵）
+      var S = TD.state, now = this.gt, P = C.pace;
+      S.kills++;
+      this.streak = (now - this.lastKillAt < 2200) ? this.streak + 1 : 1;
+      this.lastKillAt = now;
+      if (this.streak > S.bestStreak) S.bestStreak = this.streak;
+      var ms = [5, 10, 15, 20, 30, 40, 50];
+      if (ms.indexOf(this.streak) >= 0) {
+        this.floats.spawn(C.W / 2, C.H * 0.36, this.streak + ' 連殺！', this.streak >= 20 ? '#ff9ee0' : '#fff6b0', 34 + Math.min(14, this.streak / 3));
+        this.rings.spawn(C.W / 2, C.H * 0.36, 10, 120, 0xffe27a, 420, 5);
+        TD.audio.comboUp();
+        if (P.quiz === false) {
+          var g = P.streakCoin + this.streak; TD.addCoins(g);
+          this.floats.spawn(C.W / 2, C.H * 0.36 + 34, '+' + g + ' 金幣', '#ffe27a', 24);
+          if (S.energy < TD.energyNeed()) { S.energy++; TD.emit('hud'); }
+        }
+      }
+      if (P.quiz === false && P.killsPerEnergy && S.kills % P.killsPerEnergy === 0 && S.energy < TD.energyNeed()) { S.energy++; TD.emit('hud'); }   // 娛樂模式：打倒敵人也會充能大招
+    }
+
+    /* ---- 驚喜寶物：戰場上隨機浮出，7 秒內點一下拿到 ---- */
+    spawnOrb(kind) {
+      var o = null, k;
+      for (k = 0; k < this.orbs.length; k++) if (!this.orbs[k].on) { o = this.orbs[k]; break; }
+      if (!o) return;
+      var kinds = ['coin', 'speed', 'freeze', 'heal'], pick = kind;
+      if (!pick) {
+        pick = kinds[Math.floor(Math.random() * kinds.length)];
+        if (pick === 'heal' && TD.state.lives >= C.lives) pick = 'coin';        // 水晶滿血時不出回血
+      }
+      var fr = { coin: 'ico_bag', speed: 'ico_boots', freeze: 'star', heal: 'ico_heal' }[pick], tint = { coin: 0xffd23f, speed: 0xfff08a, freeze: 0x9fe8ff, heal: 0x7dffa6 }[pick];
+      o.on = true; o.kind = pick; o.life = 7000; o.ph = Math.random() * 6;
+      o.x = 50 + Math.random() * 440; o.y = 150 + Math.random() * 400;
+      o.img.setFrame(fr).clearTint().setPosition(o.x, o.y).setScale(pick === 'freeze' ? 0.9 : 0.85).setAlpha(1).setVisible(true);
+      if (pick === 'freeze') o.img.setTint(0x9fe8ff);
+      o.glow.setTint(tint).setPosition(o.x, o.y).setScale(2.6).setAlpha(0.6).setVisible(true);
+      this.rings.spawn(o.x, o.y, 6, 52, tint, 420, 4);
+      this.floats.spawn(o.x, o.y - 44, { coin: '寶藏！', speed: '塔狂熱！', freeze: '冰凍！', heal: '回血！' }[pick] + ' 點我', '#fff', 20);
+      TD.audio.comboUp();
+    }
+    updateOrbs(dt, gdt) {
+      if (TD.state.running && !TD.state.paused && this.orbQ > 0 && this.gt >= this.orbAt) {
+        this.spawnOrb(); this.orbQ--; this.orbAt = this.gt + 5000 + Math.random() * 4000;
+      }
+      for (var k = 0; k < this.orbs.length; k++) {
+        var o = this.orbs[k];
+        if (!o.on) continue;
+        o.life -= dt;
+        o.ph += dt * 0.006;
+        var by = Math.sin(o.ph) * 7;
+        o.img.setPosition(o.x, o.y + by).setAngle(Math.sin(o.ph * 0.7) * 8);
+        o.glow.setPosition(o.x, o.y + by).setScale(2.4 + 0.4 * Math.sin(o.ph * 1.6)).setAlpha(0.4 + 0.2 * Math.sin(o.ph * 1.6));
+        if (o.life < 1800) { var bl = (Math.floor(o.life / 150) % 2) ? 0.35 : 1; o.img.setAlpha(bl); }
+        if (o.life <= 0) { o.on = false; o.img.setVisible(false); o.glow.setVisible(false); }
+      }
+    }
+    collectOrb(px, py) {                   // 回傳 true 表示點到寶物
+      var best = null, bd = 60 * 60, k;
+      for (k = 0; k < this.orbs.length; k++) {
+        var o = this.orbs[k];
+        if (!o.on) continue;
+        var dx = o.x - px, dy = o.y - py, d2 = dx * dx + dy * dy;
+        if (d2 < bd) { bd = d2; best = o; }
+      }
+      if (!best) return false;
+      this.takeOrb(best);
+      return true;
+    }
+    takeOrb(o) {
+      o.on = false; o.img.setVisible(false); o.glow.setVisible(false);
+      var fun = C.pace.quiz === false, S = TD.state;
+      this.parts.burst(o.x, o.y, 14, 0xffffff, 190, 'star');
+      this.rings.spawn(o.x, o.y, 8, 90, 0xffffff, 420, 5);
+      if (o.kind === 'coin') {
+        var v = fun ? 90 : 55; TD.addCoins(v);
+        this.floats.spawn(o.x, o.y - 20, '+' + v + ' 金幣', '#ffe27a', 30); TD.audio.coinRain();
+      } else if (o.kind === 'speed') {
+        S.orbBoostUntil = this.gt + 8000;
+        this.floats.spawn(C.W / 2, C.H * 0.42, '塔狂熱 8 秒！', '#fff08a', 36); TD.audio.upgrade(5);
+        var pads = this.towers.pads;
+        for (var q = 0; q < pads.length; q++) if (pads[q].on && pads[q].lvl > 0) this.rings.spawn(pads[q].x, pads[q].y - 20, 6, 34, 0xfff08a, 420, 4);
+      } else if (o.kind === 'freeze') {
+        for (var z = 0; z < this.balloons.length; z++) {
+          var b = this.balloons[z];
+          if (b.active) this.applySlow(b, b.type === 'boss' ? 0.55 : 0.25, 3500);
+        }
+        this.cameras.main.flash(200, 190, 230, 255);
+        this.rings.spawn(C.W / 2, C.H / 2, 30, 520, 0x9fe8ff, 800, 10);
+        this.floats.spawn(C.W / 2, C.H * 0.42, '全場冰凍！', '#dff6ff', 36); TD.audio.skillCast('thunder');
+      } else if (o.kind === 'heal') {
+        var add = Math.min(2, C.lives - S.lives);
+        if (add > 0) { S.lives += add; TD.emit('hud'); }
+        this.floats.spawn(o.x, o.y - 20, '水晶回 ' + Math.max(add, 0) + ' 命', '#ffb0c8', 28); TD.audio.upgrade(3);
+      }
+    }
+
     kill(b) {
+      this.killFx(b);
+      this.registerKill(b);
       this.dropPick(b.img.x, b.img.y, b.maxL || b.layers);
       if (b.type === 'lucky') {
         TD.addCoins(C.lucky.bonus);
@@ -839,7 +956,7 @@
         this.clutchCheck(performance.now());
       }
       this.towers.update(time, dt, gw, run);
-      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt); this.rings.update(dt); this.fadeScorch(dt); this.updatePicks(delta); this.drawStrikes(delta); this.drawRays(delta);
+      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt); this.rings.update(dt); this.fadeScorch(dt); this.updatePicks(delta); this.drawStrikes(delta); this.drawRays(delta); this.updateOrbs(delta, dt);
       this.flyers.update(dt, function () { TD.emit('coinarrive'); });
       if (!run && this.over) this.moveBalloons(time, 0);
       this.jsMs += (performance.now() - t0 - this.jsMs) * 0.05;

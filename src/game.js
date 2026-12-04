@@ -14,7 +14,7 @@
       combo: 0, maxCombo: 0, answered: 0, correct: 0, wrong: {},
       lastAnswerAt: performance.now(), clutch: false,
       running: false, paused: false, won: false, built: 0,
-      energy: 0, skillUsed: 0, countdown: 0, setCount: 0, setPerfect: true, boostUntil: 0, sets: 0
+      energy: 0, skillUsed: 0, countdown: 0, setCount: 0, setPerfect: true, boostUntil: 0, orbBoostUntil: 0, sets: 0, kills: 0, bestStreak: 0
     };
     TD.emit('hud');
   };

@@ -381,7 +381,7 @@
   };
 
   TD.Towers.prototype.update = function (time, dt, gw, canShoot) {
-    var S = TD.state, heat = C.heat[TD.heatTier()] * (time < S.boostUntil ? C.pace.restBoost : 1), i;
+    var S = TD.state, heat = C.heat[TD.heatTier()] * (time < S.boostUntil ? C.pace.restBoost : 1) * (time < S.orbBoostUntil ? 0.65 : 1), i;
     for (i = 0; i < this.pads.length; i++) {
       var p = this.pads[i];
       if (!p.on) continue;

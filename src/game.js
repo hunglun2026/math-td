@@ -48,12 +48,14 @@
       gold = R.base + Math.min(s.combo - 1, R.maxCombo) * R.perCombo;
       if (q.bounty) gold *= R.bounty;
       s.setCount++;
-      if (TD.CFG.pace.rest && s.setCount >= R.setSize) {   // （一般模式）每答對 5 題結算一組：加獎金、全對多給大招氣，再進入觀戰空檔
-        setDone = true;
-        var bonus = s.setPerfect ? R.setPerfect : R.setBonus;
+      if (TD.CFG.pace.rest && s.setCount >= R.setSize) {   // （一般模式）每答對 5 題結算一組：加獎金、全對多給大招氣、水晶回 1 命，再進入充能空檔
+        setDone = s.wave > 0;                              // 準備時間還沒有敵人，不需要停下來，獎勵照給
+        var perfect = s.setPerfect, bonus = perfect ? R.setPerfect : R.setBonus, healed = false;
         gold += bonus;
-        if (s.setPerfect) s.energy = Math.min(TD.energyNeed(), s.energy + TD.CFG.pace.ultSetPerfect);
+        if (perfect) s.energy = Math.min(TD.energyNeed(), s.energy + TD.CFG.pace.ultSetPerfect);
+        if (TD.CFG.pace.setHeal && s.lives < TD.CFG.lives) { s.lives = Math.min(TD.CFG.lives, s.lives + TD.CFG.pace.setHeal); healed = true; TD.emit('hud'); }
         s.sets++; s.setCount = 0; s.setPerfect = true; setBonusGold = bonus;
+        TD.emit('setdone', { bonus: bonus, perfect: perfect, healed: healed, rest: setDone });
       }
     } else {
       s.combo = TD.CFG.pace.comboDrop ? Math.max(0, s.combo - TD.CFG.pace.comboDrop) : 0;   // 一般模式連擊只降 2；高手模式歸零
@@ -111,10 +113,11 @@
   function load(k, def) { try { return JSON.parse(TD.store.get(k)) || def; } catch (e) { return def; } }
   TD.starsOf = function () { var a = load('td_stars', []); return TD.LEVELS.map(function (_, i) { return a[i] || 0; }); };
   TD.saveStars = function (i, n) {
+    if (TD.mode === 'fun') return;                        // 娛樂模式不記星星（不能拿來解鎖或換天賦）
     var a = TD.starsOf();
     if (n > a[i]) { a[i] = n; TD.store.set('td_stars', JSON.stringify(a)); }
   };
-  TD.unlocked = function (i) { return i === 0 || TD.starsOf()[i - 1] >= 1; };
+  TD.unlocked = function (i) { return TD.mode === 'fun' || i === 0 || TD.starsOf()[i - 1] >= 1; };   // 娛樂模式全部開放
   TD.talentLevel = function (k) { return load('td_talents', {})[k] || 0; };
   TD.talentBonus = function (k) { return TAL[k].vals[TD.talentLevel(k)]; };
   TD.starsFree = function () {

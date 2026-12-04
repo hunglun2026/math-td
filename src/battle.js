@@ -63,6 +63,7 @@
       this.input.on('pointerdown', function (ptr) { self.tapFocus(ptr.x, ptr.y); });
       TD.on('skill', function (kind) { self.onSkill(kind); });
       TD.on('rest', function (on) { if (on) self.restFx(); });
+      TD.on('setdone', function (d) { self.setFx(d); });
       TD.on('storm', function () { self.storm(); });
       this.add.image(270, 360, 'a', 'vignette').setDisplaySize(C.W, C.H).setDepth(58).setAlpha(0.5);
 
@@ -93,7 +94,7 @@
       this.towers.setMap(M);
       this.ambient.setTheme(TD.level.ambient);
       this.cameras.main.setBackgroundColor(TD.level.bg);
-      this.focus = null; this.freezeAt = 0; this.summoned = false;
+      this.focus = null; this.freezeAt = 0; this.summoned = false; this.pT = 0; this.eT = 0;
       this.balloons.forEach(function (b) { b.active = false; b.slowOn = false; b.img.setVisible(false); b.shadow.setVisible(false); });
       this.bolts.forEach(function (b) { b.life = 0; });
       this.crowns.forEach(function (c) { c.used = false; c.img.setVisible(false); });
@@ -185,12 +186,13 @@
       if (type === 'boss') {
         var bf = C.boss.frame && this.textures.getFrame('a', C.boss.frame) ? C.boss.frame : 'boss';
         var fh = this.textures.getFrame('a', bf).height;
-        b.layers = 1; b.hp = b.maxHp = C.boss.hp; b.shieldOn = true; b.reopenAt = 0;
+        b.layers = 1; b.hp = b.maxHp = C.boss.hp; b.shieldOn = C.pace.quiz !== false; b.reopenAt = 0;   // 娛樂模式沒有題目，Boss 沒有護盾
         b.base = this.textures.getFrame('a', 'boss').height * 0.64 / fh;
         b.img.setFrame(bf).setOrigin(0.5, 0.5);
         this.boss = b; this.freezeAt = this.gt + 7000; this.summoned = false;
-        TD.quiz.requestWeak();
-        TD.audio.shield(); TD.audio.bossIn(); TD.audio.bossMusic(true);
+        if (C.pace.quiz !== false) TD.quiz.requestWeak();
+        if (C.pace.quiz !== false) TD.audio.shield();
+        TD.audio.bossIn(); TD.audio.bossMusic(true);
         this.cameras.main.shake(300, 0.006);
         TD.emit('boss');
       } else {
@@ -473,7 +475,7 @@
         this.cameras.main.shake(260, 0.009);
         this.parts.burst(b.img.x, b.img.y, 24, 0xff7a3d, 240, 'star');
       }
-      if (!b.shieldOn && time >= b.reopenAt) {
+      if (C.pace.quiz !== false && !b.shieldOn && time >= b.reopenAt) {
         b.shieldOn = true; TD.quiz.requestWeak(); TD.audio.shield(); TD.emit('shieldback');
       }
       this.shield.setVisible(b.shieldOn).setPosition(b.img.x, b.img.y)
@@ -508,6 +510,23 @@
         this.floats.spawn(best.img.x, best.img.y - 44, '集火！', '#ffffff', 26);
         this.parts.burst(best.img.x, best.img.y, 6, 0xffffff, 90, 'star');
       }
+    }
+
+    /* ---- 題組完成的獎勵飄字（金幣、全對、回血）；準備時間不停頓但獎勵照樣顯示 ---- */
+    setFx(d) {
+      this.floats.spawn(C.W / 2, C.H * 0.52, '+' + d.bonus + ' 金幣', '#ffe27a', 34);
+      if (d.perfect) this.floats.spawn(C.W / 2, C.H * 0.52 + 36, '全對！大招多 2 格', '#fff6b0', 26);
+      if (d.healed) this.floats.spawn(C.W / 2, C.H * 0.52 + 66, '水晶回 1 命', '#ffb0c8', 26);
+      this.parts.burst(C.W / 2, C.H * 0.5, 10, 0xffd23f, 180, 'star');
+    }
+
+    /* ---- 娛樂模式：沒有題目，金幣隨時間自動增加，大招慢慢充能 ---- */
+    passive(dt) {
+      var P = C.pace;
+      if (P.quiz !== false) return;
+      this.pT = (this.pT || 0) + dt; this.eT = (this.eT || 0) + dt;
+      if (this.pT >= P.passiveMs) { this.pT -= P.passiveMs; TD.addCoins(Math.round(P.passive * P.passiveMs / 1000)); TD.emit('coinarrive'); }
+      if (this.eT >= P.energyMs) { this.eT -= P.energyMs; if (TD.state.energy < TD.energyNeed()) { TD.state.energy++; TD.emit('hud'); } }
     }
 
     /* ---- 題組完成：全塔加速一段時間，並在塔上放亮光，提醒玩家抬頭看 ---- */
@@ -681,6 +700,7 @@
         this.waves(dt);
         this.moveBalloons(time, dt);
         this.bossLogic(time);
+        this.passive(dt);
         this.comboDecay(performance.now());
         this.clutchCheck(performance.now());
       }

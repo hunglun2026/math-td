@@ -285,3 +285,22 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 .modeDesc{font-size:12.5px;font-weight:700;color:#6b5fa8;text-align:center;min-height:16px;margin:-2px 0 2px}
 
 .lvBtns .go{white-space:nowrap;font-size:16px}
+
+/* ---- 暫停鈕（可開關）、版本標記、娛樂模式、充能獎勵 ---- */
+#btnPause{width:auto;padding:0 10px;gap:5px;font-size:14px;font-weight:900;color:#6a5cc9}
+#btnPause.on{background:linear-gradient(#ffe9a0,#ffc83d);color:#8a5a00}
+#btnPause.on .pbar{display:none}
+#btnPause.on::before{content:'▶';font-size:14px;margin-right:1px}
+#scrPause{pointer-events:none;background:rgba(80,60,150,.35)}
+#scrPause .card{pointer-events:auto}
+.build{margin-top:8px;text-align:center;font-size:11px;color:#9a90c8;opacity:.8}
+.modeBox .mbtn{font-size:13px;padding:0 4px}
+#funTip{display:none;font-weight:700;font-size:14px;color:#4a3a99;text-align:center;padding:8px 6px}
+#panel.noquiz{height:auto;min-height:0;gap:6px}
+#panel.noquiz #stemBox,#panel.noquiz #opts{display:none}
+#panel.noquiz #funTip{display:block}
+#app.fun #comboBar{display:none}
+.restR{font-size:17px;font-weight:900;color:#c47a00;text-shadow:0 1px 0 #fff;padding:0 8px}
+
+#hudWave{white-space:nowrap;font-size:15px}
+#chipWave{padding:0 10px;min-width:0}

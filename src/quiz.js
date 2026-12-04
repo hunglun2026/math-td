@@ -226,6 +226,12 @@
     try { mastery = JSON.parse(TD.store.get('td_mastery') || '{}') || {}; } catch (e) { mastery = {}; }
   };
   Q.start = function () {
+    if (TD.CFG.pace.quiz === false) {                    // 娛樂模式：不出題，收起答題區
+      Q.active = false; Q.resting = false; clearTimeout(timer); clearTimeout(restT); clearTimeout(skipT);
+      panel.classList.remove('rest', 'canskip'); panel.classList.add('noquiz');
+      return;
+    }
+    panel.classList.remove('noquiz');
     buildPool();
     clearTimeout(restT); clearTimeout(skipT); Q.resting = false; panel.classList.remove('rest', 'canskip');
     queue = []; asked = 0; weakPending = false; weakWait = 0;

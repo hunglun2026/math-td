@@ -37,8 +37,8 @@
       shown.wave = S.wave; shown.cd = S.countdown;
       var cd = S.countdown > 0 ? S.countdown : 0;
       el.wave.textContent = S.wave
-        ? '第 ' + S.wave + '/' + C.waves.length + ' 波' + (cd ? '　下波 ' + cd : '')
-        : '準備中' + (cd ? '　' + cd + ' 秒' : '');
+        ? '第 ' + S.wave + '/' + C.waves.length + ' 波' + (cd ? ' · ' + cd + '秒' : '')
+        : '準備中' + (cd ? ' · ' + cd + '秒' : '');
       el.wave.classList.toggle('cd', cd > 0 && cd <= 5);
     }
     var need = TD.energyNeed(), en = Math.min(S.energy, need), ready = TD.skillReady();
@@ -86,7 +86,8 @@
       var o = mk('div', 'mo ok', '56'); m.appendChild(o); m.appendChild(mk('div', 'mo', '48')); b.appendChild(m);
       var c = mockRow(); c.appendChild(sprite('coin', 34)); c.appendChild(mk('span', '', '＋ 金幣，拿去蓋塔、升級'));
       b.appendChild(c);
-      if (TD.mode === 'normal') b.appendChild(mk('p', '', '答錯沒有金幣，但不會扣血，會顯示正確答案。每答對 5 題，水晶會充能一下，全部的塔變快，趁機看看戰場、蓋塔。'));
+      if (TD.mode === 'fun') b.appendChild(mk('p', '', '娛樂模式沒有題目，金幣會自動增加，專心蓋塔、升級、放大招。這個模式不記星星、不上排行榜。'));
+      else if (TD.mode === 'normal') b.appendChild(mk('p', '', '答錯沒有金幣，但不會扣血，會顯示正確答案。每答對 5 題，水晶會充能一下，全部的塔變快，趁機看看戰場、蓋塔。'));
       else b.appendChild(mk('p', '', '答錯不會扣血，但金幣只有一半，會看到正確答案。高手模式沒有停頓，答得越快賺得越多。'));
     } },
     { t: '蓋塔與升級', body: function (b) {
@@ -177,7 +178,7 @@
       card.appendChild(mk('div', 'no', String(i + 1)));
       var tx = mk('div', 'tx'); tx.appendChild(mk('div', 'nm', L.name)); tx.appendChild(mk('div', 'sb', ok ? L.sub : '先通過上一關')); card.appendChild(tx);
       var sp = mk('div', 'st');
-      if (ok) { sp.classList.add('stars3'); fillStars(sp, st[i], 20); }
+      if (ok) { if (TD.mode !== 'fun') { sp.classList.add('stars3'); fillStars(sp, st[i], 20); } }
       else sp.textContent = '未解鎖';
       if (TD.ATLAS.frames['card' + (i % 4)]) { var cs = sprite('card' + (i % 4), 44); card.appendChild(cs); }
       card.appendChild(sp);
@@ -195,9 +196,9 @@
   /* ---- 模式切換（一般模式／高手模式） ---- */
   function renderMode() {
     var box = $('modeBox'); box.textContent = '';
-    ['normal', 'expert'].forEach(function (k) {
+    ['normal', 'expert', 'fun'].forEach(function (k) {
       var b = mk('button', 'mbtn' + (TD.mode === k ? ' on' : ''), TD.MODES[k].name);
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.setMode(k); renderMode(); });
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.setMode(k); U.showLevels(); });   // 換模式後整頁重畫（娛樂模式全部關卡開放）
       box.appendChild(b);
     });
     $('modeDesc').textContent = TD.MODES[TD.mode].desc;
@@ -240,8 +241,12 @@
     $('btnSubmit').disabled = false;
     $('inpName').value = TD.store.get('td_name') || '';
     $('endBoardTitle').textContent = TD.level.name + '　排行榜';
-    fillBoard($('endBoard'), String(TD.levelIndex));               // 結束就直接顯示目前的排行榜
-    if ($('inpName').value) submitScore();                          // 已經有暱稱就直接自動上榜
+    var fun = TD.mode === 'fun';                                    // 娛樂模式沒有答題，不算分、不上榜
+    ['endStats', 'endWeak', 'endScore', 'nameRow', 'rankMsg', 'endBoardTitle', 'endBoard', 'btnBoardEnd'].forEach(function (id) { $(id).style.display = fun ? 'none' : ''; });
+    if (!fun) {
+      fillBoard($('endBoard'), String(TD.levelIndex));              // 結束就直接顯示目前的排行榜
+      if ($('inpName').value) submitScore();                        // 已經有暱稱就直接自動上榜
+    }
     $('endStats').innerHTML = '<div><b>' + acc + '%</b>正確率</div><div><b>' + S.maxCombo + '</b>最高連擊</div><div><b>' + S.answered + '</b>答題數</div>';
     var wr = Object.keys(S.wrong).sort(function (a, b) { return S.wrong[b] - S.wrong[a]; }).slice(0, 3);
     var box = $('endWeak');
@@ -326,17 +331,23 @@
     $('scrBoard').classList.add('show'); loadBoard(lv === undefined ? 'all' : String(lv));
   };
 
+  function pauseUI() {                  // 暫停鈕的字與圖示隨狀態切換
+    var on = !!TD.state.paused, b = $('btnPause');
+    b.classList.toggle('on', on); $('pauseTxt').textContent = on ? '繼續' : '暫停';
+  }
   U.init = function () {
     el.coin = $('hudCoin'); el.life = $('hudLife'); el.wave = $('hudWave');
     el.cbar = $('comboBar'); el.cfill = $('comboFill'); el.ctext = $('comboText');
     el.chint = $('coinHint'); el.hint = $('hint'); el.banner = $('banner'); el.edge = $('edge'); el.panel = $('panel');
     floaters(); updateBest();
-    $('buildTag').textContent = '　版本 ' + TD.BUILD;
+    $('buildTag').textContent = '版本 ' + TD.BUILD;
     $('btnHow').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(false); });
-    $('btnPause').addEventListener('pointerdown', function (e) {
+    $('btnPause').addEventListener('pointerdown', function (e) {       // 暫停鈕是開關：再按一次就繼續
       e.preventDefault();
-      if (!TD.state.running || TD.state.paused) return;
-      TD.state.paused = true; $('scrPause').classList.add('show');
+      if (!TD.state.running) return;
+      if (TD.state.paused) { TD.state.paused = false; $('scrPause').classList.remove('show'); TD.audio.unlock(); }
+      else { TD.state.paused = true; $('scrPause').classList.add('show'); }
+      pauseUI();
     });
     $('btnHelp').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(true); });
     $('btnHowClose').addEventListener('pointerdown', function (e) { e.preventDefault(); U.closeHow(); });
@@ -396,6 +407,12 @@
       el.edge.className = 'boss'; setTimeout(function () { el.edge.className = ''; }, 700);
       hint('金色題目是弱點題，答對就能破盾！', 6500); TD.audio.voice('boss');
     });
+    TD.on('setdone', function (d) {
+      var t = '組獎勵 +' + d.bonus + ' 金幣';
+      if (d.perfect) t = '全對！組獎勵 +' + d.bonus + ' 金幣，大招多 2 格';
+      if (d.healed) t += '，水晶回 1 命';
+      $('restR').textContent = t;
+    });
     TD.on('rest', function (on) { if (on) hint('5 題完成！趁現在看戰場、蓋塔或升級', 3200); });
     TD.on('shieldback', function () { hint('護盾又回來了，再答金色題！', 3200); });
     TD.on('shieldbreak', function () { hint('破盾了！趁現在全力輸出', 2600); TD.audio.voice('shieldBreak'); });
@@ -412,11 +429,11 @@
     });
     $('btnSound').textContent = TD.audio.isOn() ? '🔊' : '🔇';
     $('btnResume').addEventListener('pointerdown', function () {
-      TD.state.paused = false; $('scrPause').classList.remove('show'); TD.audio.unlock();
+      TD.state.paused = false; $('scrPause').classList.remove('show'); TD.audio.unlock(); pauseUI();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && TD.state.running && !TD.state.paused) {
-        TD.state.paused = true; $('scrPause').classList.add('show');
+        TD.state.paused = true; $('scrPause').classList.add('show'); pauseUI();
       }
     });
     flush();
@@ -428,7 +445,7 @@
     shown = {};
     flush();
     el.prev.classList.remove('on');
-    hint('趁準備時間，快點答題賺金幣，再蓋塔！', 8000);
+    hint(TD.mode === 'fun' ? '準備時間，先蓋幾座塔吧！金幣會自動增加' : '趁準備時間，快點答題賺金幣，再蓋塔！', 8000);
     if (TD.levelIndex > 0) setTimeout(function () { if (TD.state.running && !TD.state.paused) hint(TD.level.newTip, 6000); }, 8600);
   };
 })();

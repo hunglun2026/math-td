@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <div id="app">
@@ -16,7 +16,7 @@
     <div id="hud">
       <div class="chip" id="chipWave"><span id="hudWave">準備</span></div>
       <div class="chip" id="chipLife"><span class="ico">❤️</span><b id="hudLife">20</b></div>
-      <button class="chip" id="btnPause" aria-label="暫停"><i class="pbar"></i><i class="pbar"></i></button>
+      <button class="chip" id="btnPause" aria-label="暫停或繼續"><i class="pbar"></i><i class="pbar"></i><span id="pauseTxt">暫停</span></button>
       <button class="chip" id="btnHelp" aria-label="遊戲說明">?</button>
       <button class="chip" id="btnSound" aria-label="音效">🔊</button>
     </div>
@@ -39,9 +39,11 @@
     </div>
     <div id="rest">
       <div class="restT">水晶充能中</div>
-      <div class="restS">全部的塔變快了，看看戰況，點空位蓋塔或升級</div>
+      <div class="restR" id="restR"></div>
+      <div class="restS">全部的塔變快了，趁現在看戰況、點空位蓋塔或升級</div>
       <button id="btnSkipRest">繼續答題 ▶</button>
     </div>
+    <div id="funTip">沒有題目！金幣會自動增加，專心蓋塔、升級、放大招</div>
     <div id="stemBox">
       <span id="tag">能量校準</span>
       <div id="stem">3 × 4 = ?</div>
@@ -67,7 +69,7 @@
       </div>
       <div class="best" id="bestLine"></div>
     </div>
-    <div class="foot"><span>Created by Steve (Dec 2026)</span><span id="buildTag"></span></div>
+    <div class="foot"><span>Created by Steve (Dec 2026)</span></div>
   </div>
   <div class="screen" id="scrHow">
     <div class="sheet">
@@ -79,6 +81,7 @@
         <button class="go alt sm" id="btnPrev">上一頁</button>
         <button class="go sm" id="btnNext">下一頁</button>
       </div>
+      <div class="build" id="buildTag"></div>
     </div>
   </div>
   <div class="screen" id="scrLevels">
@@ -132,15 +135,15 @@
 <script src="lib/phaser.min.js?v=3.90.0"></script>
 <script src="assets/atlas.js?v=7"></script>
 <script src="assets/maps.js?v=7"></script>
-<script src="src/config.js?v=19"></script>
-<script src="src/audio.js?v=19"></script>
-<script src="src/game.js?v=19"></script>
-<script src="src/quiz.js?v=19"></script>
-<script src="src/fx.js?v=19"></script>
-<script src="src/ambient.js?v=19"></script>
-<script src="src/towers.js?v=19"></script>
-<script src="src/battle.js?v=19"></script>
-<script src="src/ui.js?v=19"></script>
-<script src="src/main.js?v=19"></script>
+<script src="src/config.js?v=21"></script>
+<script src="src/audio.js?v=21"></script>
+<script src="src/game.js?v=21"></script>
+<script src="src/quiz.js?v=21"></script>
+<script src="src/fx.js?v=21"></script>
+<script src="src/ambient.js?v=21"></script>
+<script src="src/towers.js?v=21"></script>
+<script src="src/battle.js?v=21"></script>
+<script src="src/ui.js?v=21"></script>
+<script src="src/main.js?v=21"></script>
 </body>
 </html>

@@ -27,6 +27,7 @@
     TD.setLevel(lv);
     TD.audio.music(true, lv);
     TD.audio.unlock();
+    document.getElementById('app').classList.toggle('fun', TD.mode === 'fun');
     TD.reset();
     TD.ui.beginRun();
     TD.quiz.start();

@@ -1,6 +1,6 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.BUILD = '12/05 b8';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
+TD.BUILD = '12/05 b9';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
 TD.ASSET_V = '7';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
@@ -165,21 +165,28 @@ TD.LEVELS.push(
  * api：排行榜分榜用的代碼（e 高手、n 正常） */
 TD.MODES = {
   normal: {
-    name: '一般模式', desc: '答完會停一下，每答對 5 題水晶充能，有時間看戰場', api: 'n',
+    name: '一般模式', desc: '答完會停一下，每答對 5 題水晶充能 5 秒，有時間看戰場、蓋塔', api: 'n',
     reward: { base: 14, perCombo: 1, maxCombo: 4, wrongRatio: 0, bounty: 3, setSize: 5, setBonus: 25, setPerfect: 40 },
-    pace: { correctMs: 750, wrongMs: 1400, rest: true, restMs: 3500, restLockMs: 1500, restBoost: 0.8, ultBase: 10, ultSetPerfect: 2, comboDrop: 2 },
+    pace: { quiz: true, correctMs: 750, wrongMs: 1400, rest: true, restMs: 5000, restLockMs: 1500, restBoost: 0.8, ultBase: 10, ultSetPerfect: 2, comboDrop: 2, setHeal: 1, passive: 0 },
     waveGap: 10000, clearGap: 3000
   },
   expert: {
     name: '高手模式', desc: '答題不間斷，手越快賺越多（原本的玩法）', api: 'e',
     reward: { base: 12, perCombo: 1, maxCombo: 4, wrongRatio: 0.5, bounty: 3, setSize: 5, setBonus: 0, setPerfect: 0 },
-    pace: { correctMs: 120, wrongMs: 650, rest: false, restMs: 0, restLockMs: 0, restBoost: 1, ultBase: 8, ultSetPerfect: 0, comboDrop: 0 },
+    pace: { quiz: true, correctMs: 120, wrongMs: 650, rest: false, restMs: 0, restLockMs: 0, restBoost: 1, ultBase: 8, ultSetPerfect: 0, comboDrop: 0, setHeal: 0, passive: 0 },
     waveGap: 7000, clearGap: 1e9
+  },
+  fun: {            // 完全不答題：金幣隨時間自動增加，大招自己慢慢充能，Boss 沒有護盾；不記星星、不上排行榜、全部關卡開放
+    name: '娛樂模式', desc: '沒有題目，專心蓋塔打氣球，金幣會自動增加', api: 'f',
+    reward: { base: 0, perCombo: 0, maxCombo: 0, wrongRatio: 0, bounty: 1, setSize: 5, setBonus: 0, setPerfect: 0 },
+    pace: { quiz: false, correctMs: 0, wrongMs: 0, rest: false, restMs: 0, restLockMs: 0, restBoost: 1, ultBase: 10, ultSetPerfect: 0, comboDrop: 0, setHeal: 0,
+      passive: 7, passiveMs: 2000, energyMs: 4000 },
+    waveGap: 9000, clearGap: 3000
   }
 };
 (function () {
   var m = null;
-  try { m = (/[?&]mode=(normal|expert)/.exec(location.search) || [])[1] || localStorage.getItem('td_mode'); } catch (e) {}
+  try { m = (/[?&]mode=(normal|expert|fun)/.exec(location.search) || [])[1] || localStorage.getItem('td_mode'); } catch (e) {}
   TD.mode = TD.MODES[m] ? m : 'normal';
 })();
 TD.setMode = function (m) {
@@ -202,7 +209,7 @@ TD.setLevel = function (i) {
   TD.levelIndex = i; TD.level = L;
   C.waves = L.waves; C.tone = L.tone; C.boss = L.boss; C.tables = L.tables;
   C.startCoins = L.startCoins + TD.talentBonus('coin');
-  C.lives = 20 + TD.talentBonus('life');
+  C.lives = 20 + TD.talentBonus('life') + (TD.mode === 'fun' ? 10 : 0);   // 娛樂模式水晶多 10 點命，輕鬆玩
   C.reward.base = TD.MODES[TD.mode].reward.base + TD.talentBonus('reward');
   C.firstWaveMs = 20000;          // 後面的關卡給多一點時間蓋第一批塔
   return L;

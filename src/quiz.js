@@ -11,7 +11,7 @@
   var mastery = {};
   var pool = [], byKey = {}, seqList = [], seqI = 0, seen = {}, recent = [], revenge = [];
   var queue = [];
-  var asked = 0, lockUntil = 0, shownAt = 0, answered = false, timer = 0;
+  var asked = 0, lockUntil = 0, shownAt = 0, answered = false, timer = 0, restT = 0, skipT = 0;
   var weakPending = false, weakWait = 0;
   var HARD = ['7×7', '8×8', '6×8', '7×9', '6×7', '8×9'];   // 易混題，最後幾關抽中機率加重
 
@@ -167,7 +167,7 @@
 
   function pick(i) {
     var now = performance.now();
-    if (!Q.active || answered || now < lockUntil || TD.state.paused) return;
+    if (!Q.active || Q.resting || answered || now < lockUntil || TD.state.paused) return;
     answered = true;
     var q = Q.current, ok = (i === q.ans), ms = now - shownAt, el = optEls[i];
     el.dataset.state = ok ? 'correct' : 'wrong';
@@ -179,12 +179,34 @@
       TD.emit('answer', { ok: ok, res: res, q: q, cx: r.left + r.width / 2, cy: r.top });
       if (ok && q.weak) TD.emit('weak');
     });
-    var wait = ok ? 120 : 650;           // 答對立刻換題；答錯停一下看正解（戰場照跑）
+    var P = TD.CFG.pace, sp = TD.SPEED || 1, wait = (ok ? P.correctMs : P.wrongMs) / sp;   // 測試加速時停頓也跟著縮短   // 答完停一下：看金幣飛上去、看戰場；答錯多停一點看正解
     lockUntil = now + wait;
     clearTimeout(timer);
-    timer = setTimeout(next, wait);
+    timer = setTimeout(res.setDone ? startRest : next, wait);
     idle(function () { adapt(ok, ms, q); });
   }
+
+  /* ---- 題組空檔：答對 5 題後收起題目，讓玩家看戰場、蓋塔；1.5 秒後可提前跳過 ---- */
+  function startRest() {
+    if (!Q.active) return;
+    var P = TD.CFG.pace;
+    Q.resting = true;
+    panel.classList.add('rest'); panel.classList.remove('canskip');
+    TD.emit('rest', true);
+    clearTimeout(restT); clearTimeout(skipT);
+    var sp = TD.SPEED || 1;
+    skipT = setTimeout(function () { panel.classList.add('canskip'); }, P.restLockMs / sp);
+    restT = setTimeout(endRest, P.restMs / sp);
+  }
+  function endRest() {
+    if (!Q.resting) return;
+    clearTimeout(restT); clearTimeout(skipT);
+    Q.resting = false;
+    panel.classList.remove('rest', 'canskip');
+    TD.emit('rest', false);
+    next();
+  }
+  Q.skipRest = function () { if (Q.resting && panel.classList.contains('canskip')) endRest(); };
 
   /* ---- 對外 ---- */
   Q.init = function () {
@@ -199,17 +221,21 @@
       var k = +e.key;
       if (k >= 1 && k <= 4) pick(k - 1);
     });
+    var sk = document.getElementById('btnSkipRest');
+    if (sk) sk.addEventListener('pointerdown', function (e) { e.preventDefault(); Q.skipRest(); });
     try { mastery = JSON.parse(TD.store.get('td_mastery') || '{}') || {}; } catch (e) { mastery = {}; }
   };
   Q.start = function () {
     buildPool();
+    clearTimeout(restT); clearTimeout(skipT); Q.resting = false; panel.classList.remove('rest', 'canskip');
     queue = []; asked = 0; weakPending = false; weakWait = 0;
     Q.active = true;
     refill();
     next();
   };
   Q.stop = function () {
-    Q.active = false; clearTimeout(timer);
+    Q.active = false; clearTimeout(timer); clearTimeout(restT); clearTimeout(skipT); Q.resting = false;
+    if (panel) panel.classList.remove('rest', 'canskip');
     TD.store.set('td_mastery', JSON.stringify(mastery));
   };
   Q.requestWeak = function () { weakPending = true; weakWait = 0; };

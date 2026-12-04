@@ -14,7 +14,7 @@
       combo: 0, maxCombo: 0, answered: 0, correct: 0, wrong: {},
       lastAnswerAt: performance.now(), clutch: false,
       running: false, paused: false, won: false, built: 0,
-      energy: 0, skillUsed: 0, countdown: 0
+      energy: 0, skillUsed: 0, countdown: 0, setCount: 0, setPerfect: true, boostUntil: 0, sets: 0
     };
     TD.emit('hud');
   };
@@ -37,7 +37,7 @@
 
   /* 一題作答的結算：回傳這題拿到的金幣等資訊 */
   TD.answer = function (q, ok) {
-    var s = TD.state, R = C.reward, gold = 0;
+    var s = TD.state, R = C.reward, gold = 0, setDone = false, setBonusGold = 0;
     s.answered++;
     s.lastAnswerAt = performance.now();
     if (ok) {
@@ -47,14 +47,23 @@
       s.energy = Math.min(TD.energyNeed(), s.energy + 1);
       gold = R.base + Math.min(s.combo - 1, R.maxCombo) * R.perCombo;
       if (q.bounty) gold *= R.bounty;
+      s.setCount++;
+      if (TD.CFG.pace.rest && s.setCount >= R.setSize) {   // （正常模式）每答對 5 題結算一組：加獎金、全對多給大招氣，再進入觀戰空檔
+        setDone = true;
+        var bonus = s.setPerfect ? R.setPerfect : R.setBonus;
+        gold += bonus;
+        if (s.setPerfect) s.energy = Math.min(TD.energyNeed(), s.energy + TD.CFG.pace.ultSetPerfect);
+        s.sets++; s.setCount = 0; s.setPerfect = true; setBonusGold = bonus;
+      }
     } else {
-      s.combo = 0;
+      s.combo = TD.CFG.pace.comboDrop ? Math.max(0, s.combo - TD.CFG.pace.comboDrop) : 0;   // 正常模式連擊只降 2；高手模式歸零
+      s.setPerfect = false;
       s.energy = Math.max(0, s.energy - 2);          // 答錯只扣 2 格，不歸零
       gold = Math.round(R.base * R.wrongRatio);
       s.wrong[q.key] = (s.wrong[q.key] || 0) + 1;
     }
     TD.addCoins(gold);
-    return { ok: ok, gold: gold, combo: s.combo, tier: TD.heatTier() };
+    return { ok: ok, gold: gold, combo: s.combo, tier: TD.heatTier(), setDone: setDone, setBonus: setBonusGold };
   };
 
   /* 三星：只看水晶剩多少血（過關 1 星、剩 60% 以上 2 星、剩 90% 以上 3 星） */
@@ -80,7 +89,7 @@
   };
 
   /* ---- 大招：答對集氣，集滿後手動施放 ---- */
-  TD.energyNeed = function () { return 8 - TD.talentLevel('charge'); };
+  TD.energyNeed = function () { return TD.CFG.pace.ultBase - TD.talentLevel('charge'); };
   TD.skillReady = function () { return TD.state.running && TD.state.energy >= TD.energyNeed(); };
   TD.useSkill = function (kind) {
     var s = TD.state;

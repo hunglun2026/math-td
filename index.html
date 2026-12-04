@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="app">
@@ -36,6 +36,11 @@
         <button class="sk" id="btnStorm" disabled>雷冰風暴</button>
         <button class="sk" id="btnRain" disabled>金幣雨</button>
       </div>
+    </div>
+    <div id="rest">
+      <div class="restT">水晶充能中</div>
+      <div class="restS">全部的塔變快了，看看戰況，點空位蓋塔或升級</div>
+      <button id="btnSkipRest">繼續答題 ▶</button>
     </div>
     <div id="stemBox">
       <span id="tag">能量校準</span>
@@ -79,6 +84,8 @@
   <div class="screen" id="scrLevels">
     <div class="sheet lvSheet">
       <div class="lvHead"><button class="go alt sm" id="btnLvBack">返回</button><div class="lvTitle">選擇關卡</div><div class="lvStars" id="lvStars"></div></div>
+      <div class="modeBox" id="modeBox"></div>
+      <div class="modeDesc" id="modeDesc"></div>
       <div class="lvList" id="lvList"></div>
       <div class="lvBtns"><button class="go sm" id="btnTal">天賦　<span id="talFree"></span></button><button class="go alt sm" id="btnBoard">排行榜</button></div>
     </div>
@@ -96,6 +103,7 @@
     <div class="sheet boardSheet">
       <button class="x" id="btnBoardClose" aria-label="關閉">✕</button>
       <div class="howTitle">排行榜</div>
+      <div class="modeBox" id="boardMode"></div>
       <div class="boardTabs" id="boardTabs"></div>
       <div class="boardList" id="boardList"></div>
       <div class="boardNote">請用暱稱，不要輸入真實全名或電話</div>
@@ -124,15 +132,15 @@
 <script src="lib/phaser.min.js?v=3.90.0"></script>
 <script src="assets/atlas.js?v=7"></script>
 <script src="assets/maps.js?v=7"></script>
-<script src="src/config.js?v=16"></script>
-<script src="src/audio.js?v=16"></script>
-<script src="src/game.js?v=16"></script>
-<script src="src/quiz.js?v=16"></script>
-<script src="src/fx.js?v=16"></script>
-<script src="src/ambient.js?v=16"></script>
-<script src="src/towers.js?v=16"></script>
-<script src="src/battle.js?v=16"></script>
-<script src="src/ui.js?v=16"></script>
-<script src="src/main.js?v=16"></script>
+<script src="src/config.js?v=18"></script>
+<script src="src/audio.js?v=18"></script>
+<script src="src/game.js?v=18"></script>
+<script src="src/quiz.js?v=18"></script>
+<script src="src/fx.js?v=18"></script>
+<script src="src/ambient.js?v=18"></script>
+<script src="src/towers.js?v=18"></script>
+<script src="src/battle.js?v=18"></script>
+<script src="src/ui.js?v=18"></script>
+<script src="src/main.js?v=18"></script>
 </body>
 </html>

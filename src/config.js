@@ -1,6 +1,6 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.BUILD = '12/05 b6';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
+TD.BUILD = '12/05 b7';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
 TD.ASSET_V = '7';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
@@ -48,10 +48,13 @@ TD.CFG = {
   layerTint: [0xffffff, 0xff4d6d, 0x4cc9f0, 0x5fdc7a, 0xffd23f, 0xb36bff, 0xff8fd8],
   layerSpeed: [0, 70, 85, 104, 126, 140, 158],
   popCoin: 1,                         // 每剝掉一層給的金幣
-  reward: { base: 12, perCombo: 1, maxCombo: 4, wrongRatio: 0.5, bounty: 3 },
+  // 答題節奏（2026-12-05）：答完停一下才出下一題，每答對 5 題進入「水晶充能」空檔讓玩家看戰場
+  reward: { base: 14, perCombo: 1, maxCombo: 4, wrongRatio: 0, bounty: 3, setSize: 5, setBonus: 25, setPerfect: 40 },
+  pace: { correctMs: 750, wrongMs: 1400, restMs: 3500, restLockMs: 1500, restBoost: 0.8, ultBase: 10, ultSetPerfect: 2 },
   comboIdleMs: 12000,                 // 超過這麼久沒答題，連擊開始衰減
   lucky: { speed: 125, bonus: 80 },
-  waveGap: 7000,                      // 最後一隻出發後，多久開始下一波
+  waveGap: 10000,                     // 最後一隻出發後，最慢多久開始下一波
+  clearGap: 3000,                     // 場上氣球全清光後，最慢多久開始下一波（兩者取先到的）
   firstWaveMs: 12000,                 // 沒蓋塔也最慢這時間開打第一波
   // 以下由 TD.setLevel() 依關卡填入：waves、tone、boss、startCoins、tables
   waves: [], tone: [], boss: null, tables: null
@@ -156,14 +159,51 @@ TD.LEVELS.push(
     boss: boss({ hp: 460, frame: 'boss5', name: '黑暗水晶', special: 'freeze+summon' }), tone: [[1, 0xc9b5ff, 0.2], [12, 0xff7aa0, 0.3]], waves: autoWaves(14, 4, ['healer', 'fly', 'ghost', 'dash', 'slime'], 5) }
 );
 
+/* 兩種玩法（2026-12-05 Steve：新節奏叫「正常模式」，原本的叫「高手模式」，兩套分開保留）
+ * normal 正常模式：答完停一下、每答對 5 題水晶充能讓玩家看戰場、答錯沒金幣（與 geminiA 討論後的新節奏）
+ * expert 高手模式：原本的流暢玩法，答題不間斷、答錯給一半金幣、手快的人賺更多
+ * api：排行榜分榜用的代碼（e 高手、n 正常） */
+TD.MODES = {
+  normal: {
+    name: '正常模式', desc: '答完會停一下，每答對 5 題水晶充能，有時間看戰場', api: 'n',
+    reward: { base: 14, perCombo: 1, maxCombo: 4, wrongRatio: 0, bounty: 3, setSize: 5, setBonus: 25, setPerfect: 40 },
+    pace: { correctMs: 750, wrongMs: 1400, rest: true, restMs: 3500, restLockMs: 1500, restBoost: 0.8, ultBase: 10, ultSetPerfect: 2, comboDrop: 2 },
+    waveGap: 10000, clearGap: 3000
+  },
+  expert: {
+    name: '高手模式', desc: '答題不間斷，手越快賺越多（原本的玩法）', api: 'e',
+    reward: { base: 12, perCombo: 1, maxCombo: 4, wrongRatio: 0.5, bounty: 3, setSize: 5, setBonus: 0, setPerfect: 0 },
+    pace: { correctMs: 120, wrongMs: 650, rest: false, restMs: 0, restLockMs: 0, restBoost: 1, ultBase: 8, ultSetPerfect: 0, comboDrop: 0 },
+    waveGap: 7000, clearGap: 1e9
+  }
+};
+(function () {
+  var m = null;
+  try { m = (/[?&]mode=(normal|expert)/.exec(location.search) || [])[1] || localStorage.getItem('td_mode'); } catch (e) {}
+  TD.mode = TD.MODES[m] ? m : 'normal';
+})();
+TD.setMode = function (m) {
+  if (!TD.MODES[m]) return;
+  TD.mode = m;
+  try { localStorage.setItem('td_mode', m); } catch (e) {}
+};
+TD.applyMode = function () {        // 把目前模式的數值放進 TD.CFG（每關開始時呼叫）
+  var M = TD.MODES[TD.mode], C = TD.CFG, k;
+  C.reward = {}; C.pace = {};
+  for (k in M.reward) C.reward[k] = M.reward[k];
+  for (k in M.pace) C.pace[k] = M.pace[k];
+  C.waveGap = M.waveGap; C.clearGap = M.clearGap;
+};
+
 /* 切換關卡：把該關資料放進 TD.CFG，戰場、答題、介面都從 TD.CFG 讀 */
 TD.setLevel = function (i) {
   var L = TD.LEVELS[i], C = TD.CFG;
+  TD.applyMode();
   TD.levelIndex = i; TD.level = L;
   C.waves = L.waves; C.tone = L.tone; C.boss = L.boss; C.tables = L.tables;
   C.startCoins = L.startCoins + TD.talentBonus('coin');
   C.lives = 20 + TD.talentBonus('life');
-  C.reward.base = 12 + TD.talentBonus('reward');
+  C.reward.base = TD.MODES[TD.mode].reward.base + TD.talentBonus('reward');
   C.firstWaveMs = 20000;          // 後面的關卡給多一點時間蓋第一批塔
   return L;
 };

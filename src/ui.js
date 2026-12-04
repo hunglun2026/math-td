@@ -37,7 +37,7 @@
       shown.wave = S.wave; shown.cd = S.countdown;
       var cd = S.countdown > 0 ? S.countdown : 0;
       el.wave.textContent = S.wave
-        ? '第 ' + S.wave + ' / ' + C.waves.length + ' 波' + (cd ? '　下一波 ' + cd : '')
+        ? '第 ' + S.wave + '/' + C.waves.length + ' 波' + (cd ? '　下波 ' + cd : '')
         : '準備中' + (cd ? '　' + cd + ' 秒' : '');
       el.wave.classList.toggle('cd', cd > 0 && cd <= 5);
     }
@@ -86,7 +86,8 @@
       var o = mk('div', 'mo ok', '56'); m.appendChild(o); m.appendChild(mk('div', 'mo', '48')); b.appendChild(m);
       var c = mockRow(); c.appendChild(sprite('coin', 34)); c.appendChild(mk('span', '', '＋ 金幣，拿去蓋塔、升級'));
       b.appendChild(c);
-      b.appendChild(mk('p', '', '答錯不會扣血，但金幣只有一半，會看到正確答案。'));
+      if (TD.mode === 'normal') b.appendChild(mk('p', '', '答錯沒有金幣，但不會扣血，會顯示正確答案。每答對 5 題，水晶會充能一下，全部的塔變快，趁機看看戰場、蓋塔。'));
+      else b.appendChild(mk('p', '', '答錯不會扣血，但金幣只有一半，會看到正確答案。高手模式沒有停頓，答得越快賺得越多。'));
     } },
     { t: '蓋塔與升級', body: function (b) {
       b.appendChild(mk('p', '', '點發光的圓台，挑一種塔來蓋；蓋好的塔再點一下就能升級，最高 5 階。'));
@@ -183,12 +184,24 @@
       if (ok) card.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(i); });
       box.appendChild(card);
     });
+    renderMode();
     $('lvStars').textContent = '';
     $('lvStars').appendChild(starSprite(true, 22)); $('lvStars').appendChild(document.createTextNode(' ' + total));
-    $('talFree').textContent = '可用星星 ' + TD.starsFree();
+    $('talFree').textContent = '★ ' + TD.starsFree();
     $('scrStart').classList.remove('show'); $('scrEnd').classList.remove('show');
     $('scrLevels').classList.add('show');
   };
+
+  /* ---- 模式切換（正常模式／高手模式） ---- */
+  function renderMode() {
+    var box = $('modeBox'); box.textContent = '';
+    ['normal', 'expert'].forEach(function (k) {
+      var b = mk('button', 'mbtn' + (TD.mode === k ? ' on' : ''), TD.MODES[k].name);
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.setMode(k); renderMode(); });
+      box.appendChild(b);
+    });
+    $('modeDesc').textContent = TD.MODES[TD.mode].desc;
+  }
 
   /* ---- 天賦 ---- */
   function renderTal() {
@@ -203,7 +216,7 @@
       var pp = mk('div', 'pp'); for (var i = 0; i < 3; i++) pp.appendChild(mk('i', i < lv ? 'on' : '')); tx.appendChild(pp);
       row.appendChild(tx);
       var b = mk('button', '', lv >= 3 ? '滿級' : '升級 1★'); b.disabled = lv >= 3 || TD.starsFree() < 1;
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (TD.buyTalent(k)) { renderTal(); $('talFree').textContent = '可用星星 ' + TD.starsFree(); } });
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (TD.buyTalent(k)) { renderTal(); $('talFree').textContent = '★ ' + TD.starsFree(); } });
       row.appendChild(b); box.appendChild(row);
     });
   }
@@ -261,7 +274,7 @@
     $('btnSubmit').disabled = true; rankMsg('送出中…');
     api('/api/score', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cid: TD.cid(), name: name, level: TD.levelIndex, score: TD.score(), stars: TD.stars(), correct: S.correct, answered: S.answered, maxCombo: S.maxCombo, lives: S.lives, wave: S.wave })
+      body: JSON.stringify({ cid: TD.cid(), name: name, level: TD.levelIndex, score: TD.score(), stars: TD.stars(), correct: S.correct, answered: S.answered, maxCombo: S.maxCombo, lives: S.lives, wave: S.wave, mode: TD.MODES[TD.mode].api })
     }).then(function (r) {
       if (r && r.ok) {
         submitted = true; TD.store.set('td_name', name);
@@ -270,7 +283,7 @@
       } else { $('btnSubmit').disabled = false; rankMsg(ERR[r && r.error] || ERR.net); }
     });
   }
-  var boardLv = 'all';
+  var boardLv = 'all', boardMode = null;
   function renderBoardTabs() {
     var box = $('boardTabs'); box.textContent = '';
     var items = [['all', '總榜']].concat(TD.LEVELS.map(function (L, i) { return [String(i), (i + 1) + ' ' + L.name]; }));
@@ -280,9 +293,9 @@
       box.appendChild(b);
     });
   }
-  function fillBoard(list, lv, emptyMsg) {          // 把榜單畫進指定容器（總榜、單關榜、結算畫面共用）
+  function fillBoard(list, lv, emptyMsg, mode) {          // 把榜單畫進指定容器（總榜、單關榜、結算畫面共用）
     list.textContent = ''; list.appendChild(mk('div', 'boardEmpty', '載入中…'));
-    return api('/api/top?level=' + lv).then(function (r) {
+    return api('/api/top?level=' + lv + '&mode=' + (mode || TD.MODES[TD.mode].api)).then(function (r) {
       list.textContent = '';
       if (!r || !r.ok) { list.appendChild(mk('div', 'boardEmpty', ERR.net)); return; }
       if (!r.list.length) { list.appendChild(mk('div', 'boardEmpty', emptyMsg || '還沒有人上榜，第一名等你！')); return; }
@@ -298,9 +311,20 @@
   }
   function loadBoard(lv) {
     boardLv = lv; renderBoardTabs();
-    fillBoard($('boardList'), lv);
+    fillBoard($('boardList'), lv, null, boardMode);
   }
-  U.showBoard = function (lv) { $('scrBoard').classList.add('show'); loadBoard(lv === undefined ? 'all' : String(lv)); };
+  function renderBoardMode() {          // 榜單上方的模式切換：正常榜／高手榜
+    var box = $('boardMode'); box.textContent = '';
+    ['normal', 'expert'].forEach(function (k) {
+      var code = TD.MODES[k].api, b = mk('button', 'mbtn' + (boardMode === code ? ' on' : ''), TD.MODES[k].name + '榜');
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); boardMode = code; renderBoardMode(); loadBoard(boardLv); });
+      box.appendChild(b);
+    });
+  }
+  U.showBoard = function (lv) {
+    boardMode = TD.MODES[TD.mode].api; renderBoardMode();
+    $('scrBoard').classList.add('show'); loadBoard(lv === undefined ? 'all' : String(lv));
+  };
 
   U.init = function () {
     el.coin = $('hudCoin'); el.life = $('hudLife'); el.wave = $('hudWave');
@@ -372,6 +396,7 @@
       el.edge.className = 'boss'; setTimeout(function () { el.edge.className = ''; }, 700);
       hint('金色題目是弱點題，答對就能破盾！', 6500); TD.audio.voice('boss');
     });
+    TD.on('rest', function (on) { if (on) hint('5 題完成！趁現在看戰場、蓋塔或升級', 3200); });
     TD.on('shieldback', function () { hint('護盾又回來了，再答金色題！', 3200); });
     TD.on('shieldbreak', function () { hint('破盾了！趁現在全力輸出', 2600); TD.audio.voice('shieldBreak'); });
     TD.on('clutch', function (on) { el.panel.classList.toggle('clutch', on); });

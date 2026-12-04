@@ -87,6 +87,8 @@ export function validate(b) {
   for (const k of ['level', 'score', 'stars', 'correct', 'answered', 'maxCombo', 'lives']) if (!isInt(b[k])) return 'format';
   if (b.wave === undefined) b.wave = 0;
   if (!isInt(b.wave)) return 'format';
+  if (b.mode === undefined) b.mode = 'e';           // e 高手模式（原本的流暢模式）、n 正常模式（新節奏）；兩種模式分開排行
+  if (b.mode !== 'e' && b.mode !== 'n') return 'format';
   return null;
 }
 export function checkRange(b) {
@@ -125,25 +127,28 @@ async function readList(kv, key) {
 
 // 處理一次提交。ctx 內含已清理的值；回傳 API 結果物件
 export async function recordScore(kv, h, name, b) {
+  const field = b.mode === 'n' ? 'nm' : 'b';         // 高手模式沿用 p.b 與 top:N；正常模式用 p.nm 與 top:nN（p.n 是暱稱，不能用）
+  const prefix = b.mode === 'n' ? 'top:n' : 'top:';
   const p = (await kv.get('p:' + h, { type: 'json' })) || { n: name, b: new Array(LEVELS).fill(null) };
   if (!Array.isArray(p.b) || p.b.length !== LEVELS) p.b = new Array(LEVELS).fill(null);
+  if (!Array.isArray(p[field]) || p[field].length !== LEVELS) p[field] = new Array(LEVELS).fill(null);
   p.n = name;
-  const old = p.b[b.level];
+  const old = p[field][b.level];
   const best = !old || b.score > old[0];
-  if (best) p.b[b.level] = [b.score, b.stars];
+  if (best) p[field][b.level] = [b.score, b.stars];
   await kv.put('p:' + h, JSON.stringify(p));
 
-  const mine = p.b[b.level];
-  const lvKey = 'top:' + b.level;
+  const mine = p[field][b.level];
+  const lvKey = prefix + b.level;
   const lvList = await readList(kv, lvKey);
   const rank = upsert(lvList, { h, n: name, s: mine[0], st: mine[1] });
   await kv.put(lvKey, JSON.stringify(lvList));
 
-  const total = p.b.reduce((a, e) => a + (e ? e[0] : 0), 0);
-  const lv = p.b.filter(Boolean).length;
-  const allList = await readList(kv, 'top:all');
+  const total = p[field].reduce((a, e) => a + (e ? e[0] : 0), 0);
+  const lv = p[field].filter(Boolean).length;
+  const allList = await readList(kv, prefix + 'all');
   const totalRank = upsert(allList, { h, n: name, s: total, lv });
-  await kv.put('top:all', JSON.stringify(allList));
+  await kv.put(prefix + 'all', JSON.stringify(allList));
 
   return { ok: true, level: b.level, best, rank, total_rank: totalRank };
 }

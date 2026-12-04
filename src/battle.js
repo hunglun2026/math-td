@@ -62,6 +62,7 @@
       this.focus = null;
       this.input.on('pointerdown', function (ptr) { self.tapFocus(ptr.x, ptr.y); });
       TD.on('skill', function (kind) { self.onSkill(kind); });
+      TD.on('rest', function (on) { if (on) self.restFx(); });
       TD.on('storm', function () { self.storm(); });
       this.add.image(270, 360, 'a', 'vignette').setDisplaySize(C.W, C.H).setDepth(58).setAlpha(0.5);
 
@@ -118,7 +119,7 @@
       if (W.lucky) list.push({ t: 3000, type: 'lucky', layer: 2 });
       if (W.boss) list.push({ t: 1800, type: 'boss', layer: 1 });
       list.sort(function (a, b) { return a.t - b.t; });
-      this.list = list; this.si = 0; this.wc = 0; this.waveIdx = n;
+      this.list = list; this.si = 0; this.wc = 0; this.waveIdx = n; this.clearT = 0;
       this.lastT = list[list.length - 1].t;
       TD.state.wave = n + 1;
       this.ambient.setWave(n + 1);
@@ -154,8 +155,11 @@
       }
       if (this.si >= this.list.length) {
         if (this.waveIdx < C.waves.length - 1) {
-          this.setCount(Math.ceil((this.lastT + C.waveGap - this.wc) / 1000));
-          if (this.wc >= this.lastT + C.waveGap) { this.setCount(0); this.startWave(this.waveIdx + 1); }
+          var rem = this.lastT + C.waveGap - this.wc;                    // 最慢等到這個時間
+          this.clearT = this.activeCount() === 0 ? (this.clearT || 0) + dt : 0;
+          if (this.clearT > 0) rem = Math.min(rem, C.clearGap - this.clearT);   // 場上清光後只再等幾秒
+          this.setCount(Math.ceil(rem / 1000));
+          if (rem <= 0) { this.setCount(0); this.startWave(this.waveIdx + 1); }
         } else if (this.activeCount() === 0) this.finish(true);
       }
     }
@@ -506,11 +510,52 @@
       }
     }
 
+    /* ---- 題組完成：全塔加速一段時間，並在塔上放亮光，提醒玩家抬頭看 ---- */
+    restFx() {
+      TD.state.boostUntil = this.gt + C.pace.restMs;
+      this.floats.spawn(C.W / 2, C.H * 0.42, '水晶充能！', '#fff6b0', 40);
+      this.cameras.main.flash(180, 200, 230, 255);
+      TD.audio.comboUp();
+      var pads = this.towers.pads;
+      for (var k = 0; k < pads.length; k++) {
+        var p = pads[k];
+        if (p.on && p.lvl > 0) { this.parts.burst(p.x, p.y - 36, 5, 0x9fe8ff, 120, 'star'); this.rings.spawn(p.x, p.y - 20, 6, 34, 0x9fe8ff, 420, 4); }
+      }
+    }
+
     /* ---- 大招 ---- */
-    storm() {                            // 全場落雷＋冰凍：每隻剝 3 層、減速 3 秒；Boss 受小傷
+    /* 大招施放動畫：畫面變暗、大招圖示從中間放大轉正再淡出、頂端大字，然後才打出效果 */
+    cine(kind) {
+      var self = this, tex = kind === 'rain' ? 'skill_rain' : 'skill_storm', col = kind === 'rain' ? '#ffe27a' : '#bfeaff';
+      if (!this.dim) {
+        this.dim = this.add.rectangle(270, 360, 540, 720, 0x0a1030, 0).setDepth(60);
+        this.ultImg = this.add.image(270, 320, 'a', tex).setDepth(61).setVisible(false);
+        this.ultTxt = this.add.text(270, 470, '', { fontFamily: '"Noto Sans TC", sans-serif', fontSize: '54px', fontStyle: '900', color: '#fff', stroke: '#2f2a8a', strokeThickness: 10 })
+          .setOrigin(0.5).setDepth(62).setVisible(false);
+      }
+      this.tweens.killTweensOf([this.dim, this.ultImg, this.ultTxt]);
+      this.dim.setAlpha(0);
+      this.ultImg.setFrame(tex).setVisible(true).setAlpha(0).setScale(0.25).setAngle(-25);
+      this.ultTxt.setText(kind === 'rain' ? '金幣雨！' : '雷冰風暴！').setColor(col).setVisible(true).setAlpha(0).setScale(0.5);
+      this.tweens.add({ targets: this.dim, alpha: 0.55, duration: 220, hold: 520, yoyo: true });
+      this.tweens.add({ targets: this.ultImg, alpha: 1, scale: 2.1, angle: 0, duration: 380, ease: 'Back.Out', hold: 360, yoyo: true,
+        onComplete: function () { self.ultImg.setVisible(false); } });
+      this.tweens.add({ targets: this.ultTxt, alpha: 1, scale: 1.15, duration: 300, delay: 120, ease: 'Back.Out', hold: 420, yoyo: true,
+        onComplete: function () { self.ultTxt.setVisible(false); } });
+      this.rings.spawn(270, 320, 30, 330, kind === 'rain' ? 0xffd23f : 0x9fe8ff, 650, 10);
+      this.rings.spawn(270, 320, 10, 220, 0xffffff, 520, 5);
+    }
+    storm() {                            // 先放施放動畫，再在約 0.55 秒後打出效果
+      this.cine('storm');
       TD.audio.skillCast('thunder');
-      this.cameras.main.flash(220, 255, 255, 255);
-      this.cameras.main.shake(300, 0.01);
+      this.time.delayedCall(560, this.stormHit, [], this);
+    }
+    stormHit() {                         // 全場落雷＋冰凍：每隻剝 3 層、減速 3 秒；Boss 受小傷
+      this.cameras.main.flash(260, 255, 255, 255);
+      this.cameras.main.shake(380, 0.012);
+      this.rings.spawn(270, 360, 30, 620, 0xbfeaff, 800, 12);
+      this.rings.spawn(270, 360, 10, 440, 0xffffff, 640, 6);
+      for (var z = 0; z < 22; z++) this.parts.burst(Math.random() * 540, Math.random() * 720, 2, z % 2 ? 0xdff6ff : 0xfff6b0, 120, 'star');
       var list = this.balloons.filter(function (b) { return b.active; }), k, bo;
       for (k = 0; k < list.length; k++) {
         var b = list[k];
@@ -525,13 +570,24 @@
         if (b.type === 'boss') { this.damage(b, C.boss.hp * 0.06); this.applySlow(b, 0.4, 2500); }
         else { this.applySlow(b, 0.2, 3000); this.damage(b, 3); }
       }
-      this.floats.spawn(C.W / 2, C.H / 2 - 40, '雷冰風暴！', '#fff6b0', 40);
     }
     onSkill(kind) {
       if (kind !== 'rain') return;
+      var self = this;
+      this.cine('rain');
       TD.audio.skillCast('coin');
-      for (var k = 0; k < 14; k++) this.parts.burst(40 + Math.random() * 460, 60 + Math.random() * 300, 3, 0xffd23f, 150, 'star');
-      this.floats.spawn(C.W / 2, C.H / 2 - 40, '金幣雨 +80', '#ffe27a', 40);
+      this.time.delayedCall(480, function () {              // 金幣從天空灑下來，閃光與飄字
+        self.cameras.main.flash(200, 255, 236, 160);
+        for (var k = 0; k < 46; k++) {
+          (function (k) {
+            self.time.delayedCall(k * 24, function () {
+              self.parts.spawn(20 + Math.random() * 500, -14, (Math.random() - 0.5) * 50, 260 + Math.random() * 160, 1500, 0.55, 0.55, 0xffffff, 'coin', 240);
+              if (k % 6 === 0) self.parts.burst(40 + Math.random() * 460, 80 + Math.random() * 520, 2, 0xffd23f, 90, 'star');
+            });
+          })(k);
+        }
+        self.floats.spawn(C.W / 2, C.H / 2 - 20, '+80 金幣', '#ffe27a', 46);
+      });
     }
 
     /* ---- 作答回饋 ---- */

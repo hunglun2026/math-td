@@ -1,4 +1,4 @@
-/* 音效與配樂：優先播 assets/audio/ 的真實音檔（Lyria 配樂、加工音效、TTS 語音），
+/* 音效與配樂：優先播 assets/aud2/ 的真實音檔（Lyria 配樂、加工音效、TTS 語音），
  * 檔案缺失、載入失敗、解碼失敗時自動退回原本的 WebAudio 合成（不丟錯、不卡）。
  * 配樂依關卡延遲載入（只載當前關，Boss 曲第一次用到才載）；音效與語音在第一次互動後依序預載。
  * 合成部分依 筆記/geminiB-第5輪音效.md 設計。入口是 TD.audio（小寫）。
@@ -151,8 +151,8 @@
   function LP(f, q) { return { t: 'lowpass', f: f, q: q || 0.7 }; }
 
   // ---------- 音檔層：載入、播放；失敗一律回報 false 讓呼叫端退回合成 ----------
-  var BASE = 'assets/audio/', AV = '?v=2';   // 換了任何音檔內容就要升這個版本號（assets 設了一年快取，同網址會拿到舊檔）
-  // 實際存在的檔案清單（build 完對照 assets/audio/，selftest 會核對檔案真的在磁碟上）
+  var BASE = 'assets/aud2/', AV = '?v=1';   // 音檔資料夾名稱就是版本：換了音檔內容就改資料夾名（assets 設了一年快取，邊緣節點會留著舊檔，光改 ?v= 不保證拿到新檔）
+  // 實際存在的檔案清單（build 完對照 assets/aud2/，selftest 會核對檔案真的在磁碟上）
   var AVAIL = {};
   // 2026-12-04：短音效與過關失敗短曲由 Lyria（帳號 A）生成，tools/gen_sfx.sh 生成、tools/pack_audio.py 裁切；新增檔案後把檔名補進下面清單
   ['bgm_forest', 'bgm_desert', 'bgm_ice', 'bgm_lava', 'bgm_boss', 'jingle_win', 'jingle_lose',

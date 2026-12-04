@@ -1,4 +1,4 @@
-// GET /api/top?level=0..9|all  排行榜前 20 名
+// GET /api/top?level=0..9|all  排行榜前 50 名
 import { json, fail, TOP_N, LEVELS } from '../_lib/lb.js';
 
 export async function onRequestGet({ request, env }) {

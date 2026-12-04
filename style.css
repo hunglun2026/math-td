@@ -248,3 +248,5 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 
 #hudWave.cd{color:#d6455f}
 #chipWave{min-width:0}
+
+#buildTag{opacity:.55;font-size:11px}

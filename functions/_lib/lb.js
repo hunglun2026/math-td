@@ -12,7 +12,7 @@
 //   榜單排行可能落後數十秒，對遊戲可接受。
 
 export const KEEP = 200; // 每個榜單最多保留幾筆
-export const TOP_N = 20; // API 回傳筆數
+export const TOP_N = 50; // API 回傳筆數（Steve 2026-12-04：只要前 50 名）
 export const LEVELS = 10;
 
 // 保守髒話清單，易擴充：直接往陣列加字串即可（比對前會轉小寫、去掉空白與符號、全形轉半形）

@@ -300,6 +300,7 @@
     el.cbar = $('comboBar'); el.cfill = $('comboFill'); el.ctext = $('comboText');
     el.chint = $('coinHint'); el.hint = $('hint'); el.banner = $('banner'); el.edge = $('edge'); el.panel = $('panel');
     floaters(); updateBest();
+    $('buildTag').textContent = '　版本 ' + TD.BUILD;
     $('btnHow').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(false); });
     $('btnHelp').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(true); });
     $('btnHowClose').addEventListener('pointerdown', function (e) { e.preventDefault(); U.closeHow(); });

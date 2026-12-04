@@ -73,9 +73,10 @@ export function isBadName(s) {
   return false;
 }
 
-// 前端公式：score = 1000*stars + correct*20 + maxCombo*10 + lives*30
+// 前端公式：score = 1000*stars + correct*20 + maxCombo*10 + lives*30 + wave*40
+// （wave 是撐到第幾波，輸掉的局也算分，所以「不管幾分都能上榜」；沒帶 wave 的舊版前端視為 0）
 export function maxScore(b) {
-  return 1000 * b.stars + b.correct * 20 + b.maxCombo * 10 + b.lives * 30;
+  return 1000 * b.stars + b.correct * 20 + b.maxCombo * 10 + b.lives * 30 + (b.wave || 0) * 40;
 }
 
 const isInt = (v) => Number.isInteger(v);
@@ -84,11 +85,14 @@ export function validate(b) {
   if (typeof b.cid !== 'string' || !/^[A-Za-z0-9_-]{8,40}$/.test(b.cid)) return 'format';
   if (typeof b.name !== 'string') return 'format';
   for (const k of ['level', 'score', 'stars', 'correct', 'answered', 'maxCombo', 'lives']) if (!isInt(b[k])) return 'format';
+  if (b.wave === undefined) b.wave = 0;
+  if (!isInt(b.wave)) return 'format';
   return null;
 }
 export function checkRange(b) {
   if (b.level < 0 || b.level >= LEVELS) return false;
-  if (b.score < 0 || b.score > 20000) return false;
+  if (b.score < 0 || b.score > 25000) return false;
+  if (b.wave < 0 || b.wave > 20) return false;
   if (b.stars < 0 || b.stars > 3) return false;
   if (b.correct < 0 || b.answered < 0 || b.correct > b.answered || b.answered > 500) return false;
   if (b.maxCombo < 0 || b.maxCombo > b.answered) return false;

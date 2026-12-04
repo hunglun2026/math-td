@@ -1,6 +1,6 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.BUILD = '12/04 b4';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
+TD.BUILD = '12/05 b5';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
 TD.ASSET_V = '7';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
@@ -64,7 +64,7 @@ var BOSS_BASE = { speed: 30, shieldMul: 0.25, stun: 3000, openMs: 9000, coin: 12
 function boss(o) { var b = {}, k; for (k in BOSS_BASE) b[k] = BOSS_BASE[k]; for (k in o) b[k] = o[k]; return b; }
 
 TD.LEVELS = [
-  { id: 'forest', ring: 0, name: '晨曦森林', sub: '2、3、5 的乘法', tables: [2, 3, 5], startCoins: 360, newTip: '氣球破掉會分裂成兩隻小的，用濺射塔最划算',
+  { id: 'forest', seq: true, ring: 0, name: '晨曦森林', sub: '2、3、5 的乘法', tables: [2, 3, 5], startCoins: 360, newTip: '氣球破掉會分裂成兩隻小的，用濺射塔最划算',
     bg: 0xbfe8d6, ambient: 'forest',
     boss: boss({ hp: 150, frame: 'boss', name: '森林巨木王' }),
     tone: [[1, 0xffffff, 0], [5, 0xffc27a, 0.2], [7, 0xb79cff, 0.26], [8, 0xff9bb0, 0.22]],
@@ -78,7 +78,7 @@ TD.LEVELS = [
       { groups: [G(4, 18, 340), G(5, 12, 380), G(2, 6, 900, 'slime')], lucky: true },
       { groups: [G(4, 12, 420), G(5, 8, 500)], boss: true }
     ] },
-  { id: 'desert', ring: 1, name: '黃金沙丘', sub: '4、6 的乘法', tables: [4, 6, 2, 3], startCoins: 320, newTip: '沙蟲會突然暴衝，別只在入口蓋塔',
+  { id: 'desert', seq: true, ring: 1, name: '黃金沙丘', sub: '4、6 的乘法', tables: [4, 6, 2, 3], primary: [4, 6], startCoins: 320, newTip: '沙蟲會突然暴衝，別只在入口蓋塔',
     bg: 0xf3d9a0, ambient: 'desert',
     boss: boss({ hp: 185, frame: 'boss2', name: '黃金聖甲蟲' }),
     tone: [[1, 0xffffff, 0], [5, 0xffd9a0, 0.2], [8, 0xffb27a, 0.24], [9, 0xff9bb0, 0.22]],
@@ -93,7 +93,7 @@ TD.LEVELS = [
       { groups: [G(4, 20, 340), G(5, 10, 400, 'dash')] },
       { groups: [G(4, 12, 420), G(5, 8, 500)], boss: true }
     ] },
-  { id: 'ice', ring: 2, name: '迷霧冰原', sub: '7、8、9 的乘法', tables: [7, 8, 9], startCoins: 340, newTip: '飛行氣球直線飛向水晶，幽靈要走到一半才現形',
+  { id: 'ice', seq: true, ring: 2, name: '迷霧冰原', sub: '7、8、9 的乘法', tables: [7, 8, 9], startCoins: 340, newTip: '飛行氣球直線飛向水晶，幽靈要走到一半才現形',
     bg: 0xdcecf7, ambient: 'ice',
     boss: boss({ hp: 240, frame: 'boss3', name: '極光冰龍', special: 'freeze' }),
     tone: [[1, 0xffffff, 0], [6, 0xd0e0ff, 0.2], [9, 0xb79cff, 0.26], [10, 0xff9bb0, 0.2]],

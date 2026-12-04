@@ -250,3 +250,14 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 #chipWave{min-width:0}
 
 #buildTag{opacity:.55;font-size:11px}
+
+/* ---- 暫停鈕 ---- */
+#btnPause{width:38px;padding:0;justify-content:center;gap:4px}
+#btnPause .pbar{display:block;width:5px;height:15px;border-radius:2px;background:#6a5cc9}
+
+/* ---- 結算畫面的排行榜 ---- */
+#scrEnd .card{max-height:94dvh;overflow-y:auto;overscroll-behavior:contain}
+.endBoardTitle{font-weight:900;color:#4a3a99;font-size:15px;margin:2px 0 4px;text-align:left}
+.endBoard{max-height:170px;overflow-y:auto;text-align:left;margin-bottom:10px;border:2px solid #e6dcff;border-radius:14px;background:#fff}
+.endBoard .brow{padding:6px 8px}
+.endBoard .boardEmpty{padding:14px 6px;font-size:14px}

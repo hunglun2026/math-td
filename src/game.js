@@ -65,11 +65,10 @@
     return r >= 0.9 ? 3 : (r >= 0.6 ? 2 : 1);
   };
 
-  /* ---- 排行榜：分數公式與裝置 id（伺服端用同一條公式驗證上限） ---- */
-  TD.score = function () {
+  /* ---- 排行榜：分數公式與裝置 id（伺服端用同一條公式驗證上限：1000*星+答對*20+最高連擊*10+剩命*30+波數*40） ---- */
+  TD.score = function () {            // 輸掉的局也算分（星 0、命 0，但答對與連擊、撐到的波數都算），任何分數都能上榜
     var s = TD.state;
-    if (!s.won) return 0;
-    return 1000 * TD.stars() + s.correct * 20 + s.maxCombo * 10 + s.lives * 30;
+    return 1000 * TD.stars() + s.correct * 20 + s.maxCombo * 10 + s.lives * 30 + (s.wave || 0) * 40;
   };
   TD.cid = function () {
     var id = TD.store.get('td_cid');

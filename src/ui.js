@@ -222,10 +222,13 @@
     $('btnNextLv').style.display = won && TD.levelIndex + 1 < TD.LEVELS.length ? '' : 'none';
     fillStars($('endStars'), st, 54);
     submitted = false; rankMsg('');
-    $('endScore').textContent = won ? '本局分數　' + TD.score() : '';
-    $('nameRow').style.display = won ? '' : 'none';
+    $('endScore').textContent = '本局分數　' + TD.score();
+    $('nameRow').style.display = '';
     $('btnSubmit').disabled = false;
     $('inpName').value = TD.store.get('td_name') || '';
+    $('endBoardTitle').textContent = TD.level.name + '　排行榜';
+    fillBoard($('endBoard'), String(TD.levelIndex));               // 結束就直接顯示目前的排行榜
+    if ($('inpName').value) submitScore();                          // 已經有暱稱就直接自動上榜
     $('endStats').innerHTML = '<div><b>' + acc + '%</b>正確率</div><div><b>' + S.maxCombo + '</b>最高連擊</div><div><b>' + S.answered + '</b>答題數</div>';
     var wr = Object.keys(S.wrong).sort(function (a, b) { return S.wrong[b] - S.wrong[a]; }).slice(0, 3);
     var box = $('endWeak');
@@ -254,14 +257,15 @@
   function submitScore() {
     var name = $('inpName').value.trim(), S = TD.state;
     if (!name) { rankMsg('先輸入暱稱再按上榜'); return; }
-    if (submitted || !S.won) return;
+    if (submitted) return;
     $('btnSubmit').disabled = true; rankMsg('送出中…');
     api('/api/score', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cid: TD.cid(), name: name, level: TD.levelIndex, score: TD.score(), stars: TD.stars(), correct: S.correct, answered: S.answered, maxCombo: S.maxCombo, lives: S.lives })
+      body: JSON.stringify({ cid: TD.cid(), name: name, level: TD.levelIndex, score: TD.score(), stars: TD.stars(), correct: S.correct, answered: S.answered, maxCombo: S.maxCombo, lives: S.lives, wave: S.wave })
     }).then(function (r) {
       if (r && r.ok) {
         submitted = true; TD.store.set('td_name', name);
+        fillBoard($('endBoard'), String(TD.levelIndex));
         rankMsg('本關第 ' + r.rank + ' 名' + (r.total_rank ? '，總榜第 ' + r.total_rank + ' 名' : '') + (r.best ? '，新紀錄！' : ''), true);
       } else { $('btnSubmit').disabled = false; rankMsg(ERR[r && r.error] || ERR.net); }
     });
@@ -276,22 +280,25 @@
       box.appendChild(b);
     });
   }
-  function loadBoard(lv) {
-    boardLv = lv; renderBoardTabs();
-    var list = $('boardList'); list.textContent = ''; list.appendChild(mk('div', 'boardEmpty', '載入中…'));
-    api('/api/top?level=' + lv).then(function (r) {
+  function fillBoard(list, lv, emptyMsg) {          // 把榜單畫進指定容器（總榜、單關榜、結算畫面共用）
+    list.textContent = ''; list.appendChild(mk('div', 'boardEmpty', '載入中…'));
+    return api('/api/top?level=' + lv).then(function (r) {
       list.textContent = '';
       if (!r || !r.ok) { list.appendChild(mk('div', 'boardEmpty', ERR.net)); return; }
-      if (!r.list.length) { list.appendChild(mk('div', 'boardEmpty', '還沒有人上榜，第一名等你！')); return; }
+      if (!r.list.length) { list.appendChild(mk('div', 'boardEmpty', emptyMsg || '還沒有人上榜，第一名等你！')); return; }
       var me = TD.store.get('td_name') || '';
       r.list.forEach(function (e, i) {
         var row = mk('div', 'brow' + (me && e.name === me ? ' me' : '')), no = mk('span', 'bno r' + Math.min(i + 1, 4), String(i + 1));
         row.appendChild(no); row.appendChild(mk('span', 'bnm', e.name));
-        var info = lv === 'all' ? (e.levels ? e.levels + ' 關' : '') : '★'.repeat(e.stars || 0);
+        var info = String(lv) === 'all' ? (e.levels ? e.levels + ' 關' : '') : (e.stars ? '★'.repeat(e.stars) : '');
         row.appendChild(mk('span', 'bst', info)); row.appendChild(mk('span', 'bsc', String(e.score)));
         list.appendChild(row);
       });
     });
+  }
+  function loadBoard(lv) {
+    boardLv = lv; renderBoardTabs();
+    fillBoard($('boardList'), lv);
   }
   U.showBoard = function (lv) { $('scrBoard').classList.add('show'); loadBoard(lv === undefined ? 'all' : String(lv)); };
 
@@ -302,6 +309,11 @@
     floaters(); updateBest();
     $('buildTag').textContent = '　版本 ' + TD.BUILD;
     $('btnHow').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(false); });
+    $('btnPause').addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (!TD.state.running || TD.state.paused) return;
+      TD.state.paused = true; $('scrPause').classList.add('show');
+    });
     $('btnHelp').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(true); });
     $('btnHowClose').addEventListener('pointerdown', function (e) { e.preventDefault(); U.closeHow(); });
     $('btnPrev').addEventListener('pointerdown', function (e) { e.preventDefault(); if (howPage > 0) { howPage--; renderHow(); } });
@@ -391,6 +403,7 @@
     shown = {};
     flush();
     el.prev.classList.remove('on');
-    hint(TD.levelIndex === 0 ? '先點發光的圓台，蓋第一座塔！' : TD.level.newTip, 7000);
+    hint('趁準備時間，快點答題賺金幣，再蓋塔！', 8000);
+    if (TD.levelIndex > 0) setTimeout(function () { if (TD.state.running && !TD.state.paused) hint(TD.level.newTip, 6000); }, 8600);
   };
 })();

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <div id="app">
@@ -16,6 +16,7 @@
     <div id="hud">
       <div class="chip" id="chipWave"><span id="hudWave">準備</span></div>
       <div class="chip" id="chipLife"><span class="ico">❤️</span><b id="hudLife">20</b></div>
+      <button class="chip" id="btnPause" aria-label="暫停"><i class="pbar"></i><i class="pbar"></i></button>
       <button class="chip" id="btnHelp" aria-label="遊戲說明">?</button>
       <button class="chip" id="btnSound" aria-label="音效">🔊</button>
     </div>
@@ -109,6 +110,8 @@
       <div id="endScore"></div>
       <div class="nameRow" id="nameRow"><input id="inpName" maxlength="12" autocomplete="off" placeholder="輸入暱稱上排行榜"><button class="go sm" id="btnSubmit">上榜</button></div>
       <div class="rankMsg" id="rankMsg"></div>
+      <div class="endBoardTitle" id="endBoardTitle"></div>
+      <div class="endBoard" id="endBoard"></div>
       <button class="go" id="btnNextLv">下一關</button>
       <button class="go alt" id="btnAgain">再玩一次</button>
       <button class="go alt" id="btnBoardEnd">看排行榜</button>
@@ -121,15 +124,15 @@
 <script src="lib/phaser.min.js?v=3.90.0"></script>
 <script src="assets/atlas.js?v=7"></script>
 <script src="assets/maps.js?v=7"></script>
-<script src="src/config.js?v=14"></script>
-<script src="src/audio.js?v=14"></script>
-<script src="src/game.js?v=14"></script>
-<script src="src/quiz.js?v=14"></script>
-<script src="src/fx.js?v=14"></script>
-<script src="src/ambient.js?v=14"></script>
-<script src="src/towers.js?v=14"></script>
-<script src="src/battle.js?v=14"></script>
-<script src="src/ui.js?v=14"></script>
-<script src="src/main.js?v=14"></script>
+<script src="src/config.js?v=15"></script>
+<script src="src/audio.js?v=15"></script>
+<script src="src/game.js?v=15"></script>
+<script src="src/quiz.js?v=15"></script>
+<script src="src/fx.js?v=15"></script>
+<script src="src/ambient.js?v=15"></script>
+<script src="src/towers.js?v=15"></script>
+<script src="src/battle.js?v=15"></script>
+<script src="src/ui.js?v=15"></script>
+<script src="src/main.js?v=15"></script>
 </body>
 </html>

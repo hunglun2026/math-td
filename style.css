@@ -304,3 +304,24 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 
 #hudWave{white-space:nowrap;font-size:15px}
 #chipWave{padding:0 10px;min-width:0}
+
+/* ---- 窄螢幕（360px 左右的手機）排版修正 ---- */
+#chipWave{flex:1 1 auto;min-width:0;justify-content:center;overflow:hidden}
+#hudWave{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+#hud{gap:5px}
+@media (max-width:420px){
+  #hud .chip{padding:0 9px}
+  #chipWave{padding:0 6px}
+  #btnPause{width:42px;padding:0;justify-content:center}
+  #btnPause #pauseTxt{display:none}
+  #btnHelp,#btnSound{width:36px;padding:0;justify-content:center}
+  #coinRow{gap:4px}
+  #skillBox{flex:1;min-width:0;justify-content:flex-end;gap:4px}
+  .sk{font-size:0;width:46px;padding:0;justify-content:center;gap:0;height:34px}
+  .sk .spr{margin:0}
+  #gems{gap:1.5px}
+  #gems i{width:5px}
+}
+/* 娛樂模式：答題區維持原高度，中間放大一點的說明，不要讓地圖上下空一大塊 */
+#panel.noquiz{height:clamp(190px,26dvh,250px);justify-content:center}
+#panel.noquiz #funTip{font-size:16px;line-height:1.5;padding:6px 10px}

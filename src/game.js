@@ -111,17 +111,17 @@
   };
   TD.TALENTS = TAL;
   function load(k, def) { try { return JSON.parse(TD.store.get(k)) || def; } catch (e) { return def; } }
-  TD.starsOf = function () { var a = load('td_stars', []); return TD.LEVELS.map(function (_, i) { return a[i] || 0; }); };
+  function starKey() { return TD.mode === 'fun' ? 'td_stars_fun' : 'td_stars'; }       // 娛樂模式有自己的進度，從第 1 關開始逐關解鎖
+  TD.starsOf = function (mainOnly) { var a = load(mainOnly ? 'td_stars' : starKey(), []); return TD.LEVELS.map(function (_, i) { return a[i] || 0; }); };
   TD.saveStars = function (i, n) {
-    if (TD.mode === 'fun') return;                        // 娛樂模式不記星星（不能拿來解鎖或換天賦）
     var a = TD.starsOf();
-    if (n > a[i]) { a[i] = n; TD.store.set('td_stars', JSON.stringify(a)); }
+    if (n > a[i]) { a[i] = n; TD.store.set(starKey(), JSON.stringify(a)); }
   };
-  TD.unlocked = function (i) { return TD.mode === 'fun' || i === 0 || TD.starsOf()[i - 1] >= 1; };   // 娛樂模式全部開放
+  TD.unlocked = function (i) { return i === 0 || TD.starsOf()[i - 1] >= 1; };
   TD.talentLevel = function (k) { return load('td_talents', {})[k] || 0; };
-  TD.talentBonus = function (k) { return TAL[k].vals[TD.talentLevel(k)]; };
+  TD.talentBonus = function (k) { return TD.mode === 'fun' ? 0 : TAL[k].vals[TD.talentLevel(k)]; };   // 天賦只用在答題模式，娛樂模式不加成
   TD.starsFree = function () {
-    var total = TD.starsOf().reduce(function (a, b) { return a + b; }, 0), t = load('td_talents', {});
+    var total = TD.starsOf(true).reduce(function (a, b) { return a + b; }, 0), t = load('td_talents', {});      // 天賦只吃答題模式的星星
     return total - Object.keys(TAL).reduce(function (a, k) { return a + (t[k] || 0); }, 0);
   };
   TD.buyTalent = function (k) {

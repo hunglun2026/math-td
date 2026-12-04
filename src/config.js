@@ -1,6 +1,6 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.BUILD = 'v1.10';             // 版本號，顯示在「?」說明頁底部；每次發布加 1（v1.9 之前是 b1~b9）
+TD.BUILD = 'v1.10.0';           // 三段式版本號，顯示在「?」說明頁底部。小改動加最後一位，新功能加中間，大改版加第一位（v1.9 之前是 b1~b9）
 TD.ASSET_V = '7';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
@@ -177,10 +177,10 @@ TD.MODES = {
     waveGap: 7000, clearGap: 1e9
   },
   fun: {            // 完全不答題：金幣隨時間自動增加，大招自己慢慢充能，Boss 沒有護盾；不記星星、不上排行榜、全部關卡開放
-    name: '娛樂模式', desc: '沒有題目，專心蓋塔打氣球，金幣會自動增加', api: 'f',
+    name: '娛樂模式', desc: '沒有題目！打倒氣球會掉金幣，點一下撿起來，從第 1 關開始闖關', api: 'f',
     reward: { base: 0, perCombo: 0, maxCombo: 0, wrongRatio: 0, bounty: 1, setSize: 5, setBonus: 0, setPerfect: 0 },
     pace: { quiz: false, correctMs: 0, wrongMs: 0, rest: false, restMs: 0, restLockMs: 0, restBoost: 1, ultBase: 10, ultSetPerfect: 0, comboDrop: 0, setHeal: 0,
-      passive: 7, passiveMs: 2000, energyMs: 4000 },
+      passive: 3, passiveMs: 2000, energyMs: 4000, pickBase: 4, pickPerLayer: 2, pickLife: 3600, pickAuto: 0.4, waveBonus: 30 },
     waveGap: 9000, clearGap: 3000
   }
 };

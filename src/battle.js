@@ -60,7 +60,12 @@
       for (i = 0; i < 6; i++) this.scorch.push({ img: this.add.image(0, 0, 'a', 'cloud').setTint(0x1a0f08).setDepth(1.4).setVisible(false), life: 0 });
       this.scorchI = 0;
       this.focus = null;
-      this.input.on('pointerdown', function (ptr) { self.tapFocus(ptr.x, ptr.y); });
+      this.input.on('pointerdown', function (ptr) { if (!self.collectPick(ptr.x, ptr.y)) self.tapFocus(ptr.x, ptr.y); });
+      this.picks = [];                                                   // 娛樂模式：打倒氣球掉出的金幣，點一下撿起來
+      for (i = 0; i < 24; i++) this.picks.push({ on: false, v: 0, life: 0, x: 0, y: 0, vy: 0, img: this.add.image(0, 0, 'a', 'coin').setDepth(52).setVisible(false) });
+      this.strikes = []; this.strikeGfx = this.add.graphics().setDepth(47);   // 大招落雷
+      this.rays = this.add.graphics().setDepth(59.5).setBlendMode(Phaser.BlendModes.ADD).setVisible(false); this.rayT = 0; this.rayA = 0;
+      this.slowT = 0;
       TD.on('skill', function (kind) { self.onSkill(kind); });
       TD.on('rest', function (on) { if (on) self.restFx(); });
       TD.on('setdone', function (d) { self.setFx(d); });
@@ -101,6 +106,8 @@
       this.towers.reset();
       this.parts.clear(); this.floats.clear(); this.flyers.clear(); this.rings.clear();
       this.scorch.forEach(function (o) { o.life = 0; o.img.setVisible(false); });
+      this.picks.forEach(function (o) { o.on = false; o.img.setVisible(false); });
+      this.strikes.length = 0; this.strikeGfx.clear(); this.rayT = 0; this.rays.setVisible(false); this.slowT = 0;
       this.shield.setVisible(false); this.bossBar.clear(); this.boss = null;
       this.ambient.setWave(1, true);
       this.waveIdx = -1; this.clock = 0; this.startAt = C.firstWaveMs;
@@ -113,6 +120,10 @@
     /* ---- 出怪節奏 ---- */
     startWave(n) {
       var W = C.waves[n], list = [], t = 0;
+      if (n > 0 && C.pace.quiz === false) {                              // 娛樂模式：每打完一波有獎勵金幣
+        var wb = C.pace.waveBonus + n * 6;
+        TD.addCoins(wb); this.floats.spawn(C.W / 2, C.H * 0.46, '過波獎勵 +' + wb, '#ffe27a', 28);
+      }
       W.groups.forEach(function (g) {
         for (var k = 0; k < g.count; k++) { list.push({ t: t, type: g.type || 'n', layer: g.layer }); t += g.gap; }
         t += 1200;
@@ -416,7 +427,51 @@
       return any;
     }
 
+    /* ---- 娛樂模式：氣球倒下掉金幣，點一下撿；沒撿的會自動收下 40%，所以不點也不會餓死 ---- */
+    dropPick(x, y, layers) {
+      var P = C.pace;
+      if (P.quiz !== false) return;
+      var v = P.pickBase + P.pickPerLayer * Math.max(1, layers), o = null, k;
+      for (k = 0; k < this.picks.length; k++) if (!this.picks[k].on) { o = this.picks[k]; break; }
+      if (!o) { TD.addCoins(Math.round(v * P.pickAuto)); return; }
+      o.on = true; o.v = v; o.life = P.pickLife; o.x = x + (Math.random() - 0.5) * 16; o.y = y; o.vy = -150;
+      o.img.setPosition(o.x, o.y).setScale(0.6).setAlpha(1).setVisible(true);
+    }
+    updatePicks(dt) {
+      var P = C.pace, k;
+      for (k = 0; k < this.picks.length; k++) {
+        var o = this.picks[k];
+        if (!o.on) continue;
+        o.life -= dt;
+        if (o.vy < 0 || o.y < o.gy) { o.y += o.vy * dt * 0.001; o.vy += 520 * dt * 0.001; if (o.vy > 0 && !o.gy) o.gy = o.y + 14; if (o.gy && o.y >= o.gy) { o.y = o.gy; o.vy = 0; } }
+        var pulse = 0.62 + 0.1 * Math.sin((P.pickLife - o.life) * 0.012);
+        o.img.setPosition(o.x, o.y).setScale(pulse).setAlpha(o.life < 900 ? Math.max(0.25, o.life / 900) : 1);
+        if (o.life <= 0) { o.on = false; o.img.setVisible(false); TD.addCoins(Math.round(o.v * P.pickAuto)); this.floats.spawn(o.x, o.y - 10, '+' + Math.round(o.v * P.pickAuto), '#fff3b0', 18); }
+      }
+    }
+    collectPick(px, py) {                  // 回傳 true 表示有撿到金幣（這一下不再當成點氣球）
+      var best = null, bd = 52 * 52, k, got = 0;
+      for (k = 0; k < this.picks.length; k++) {
+        var o = this.picks[k];
+        if (!o.on) continue;
+        var dx = o.x - px, dy = o.y - py;
+        if (dx * dx + dy * dy <= bd) { this.takePick(o); got++; }
+      }
+      return got > 0;
+    }
+    takePick(o) {
+      o.on = false; o.img.setVisible(false);
+      var now = this.gt, chain = (now - (this.lastPickAt || -9999) < 900) ? Math.min(5, (this.pickChain || 0) + 1) : 0;
+      this.lastPickAt = now; this.pickChain = chain;
+      var v = Math.round(o.v * (1 + chain * 0.1));                        // 連續撿金幣有加成
+      TD.addCoins(v);
+      this.parts.burst(o.x, o.y, 5, 0xffd23f, 110, 'star');
+      this.floats.spawn(o.x, o.y - 16, '+' + v + (chain >= 2 ? ' x' + (1 + chain * 0.1).toFixed(1) : ''), '#ffe27a', 22);
+      TD.audio.coin();
+    }
+
     kill(b) {
+      this.dropPick(b.img.x, b.img.y, b.maxL || b.layers);
       if (b.type === 'lucky') {
         TD.addCoins(C.lucky.bonus);
         this.parts.burst(b.img.x, b.img.y, 22, 0xffd23f, 220, 'star');
@@ -543,69 +598,147 @@
     }
 
     /* ---- 大招 ---- */
-    /* 大招施放動畫：畫面變暗、大招圖示從中間放大轉正再淡出、頂端大字，然後才打出效果 */
+    /* ===== 大招施放動畫（2026-12-05 加強）=====
+     * 黑邊滑入、畫面變暗、旋轉光芒、大招圖示衝進畫面並留下殘影、標題大字砸下、鏡頭拉近、短暫慢動作，
+     * 然後才打出效果：雷冰風暴是每隻敵人頭上落雷＋冰刺炸開，金幣雨是金幣瀑布。 */
     cine(kind) {
-      var self = this, tex = kind === 'rain' ? 'skill_rain' : 'skill_storm', col = kind === 'rain' ? '#ffe27a' : '#bfeaff';
+      var self = this, rain = kind === 'rain', tex = rain ? 'skill_rain' : 'skill_storm', col = rain ? '#ffe27a' : '#bfeaff', rc = rain ? 0xffd23f : 0x9fe8ff;
       if (!this.dim) {
         this.dim = this.add.rectangle(270, 360, 540, 720, 0x0a1030, 0).setDepth(60);
+        this.barT = this.add.rectangle(270, -50, 540, 100, 0x000000, 0.92).setDepth(63);
+        this.barB = this.add.rectangle(270, 770, 540, 100, 0x000000, 0.92).setDepth(63);
         this.ultImg = this.add.image(270, 320, 'a', tex).setDepth(61).setVisible(false);
-        this.ultTxt = this.add.text(270, 470, '', { fontFamily: '"Noto Sans TC", sans-serif', fontSize: '54px', fontStyle: '900', color: '#fff', stroke: '#2f2a8a', strokeThickness: 10 })
+        this.ultGhost = [];
+        for (var g = 0; g < 3; g++) this.ultGhost.push(this.add.image(270, 320, 'a', tex).setDepth(60.8).setVisible(false).setBlendMode(Phaser.BlendModes.ADD));
+        this.ultTxt = this.add.text(270, 480, '', { fontFamily: '"Noto Sans TC", sans-serif', fontSize: '66px', fontStyle: '900', color: '#fff', stroke: '#2f2a8a', strokeThickness: 12 })
+          .setOrigin(0.5).setDepth(62).setVisible(false);
+        this.ultSub = this.add.text(270, 540, '', { fontFamily: '"Noto Sans TC", sans-serif', fontSize: '24px', fontStyle: '900', color: '#fff', stroke: '#2f2a8a', strokeThickness: 6 })
           .setOrigin(0.5).setDepth(62).setVisible(false);
       }
-      this.tweens.killTweensOf([this.dim, this.ultImg, this.ultTxt]);
+      var all = [this.dim, this.barT, this.barB, this.ultImg, this.ultTxt, this.ultSub].concat(this.ultGhost);
+      this.tweens.killTweensOf(all);
+      this.slowT = 700;                                                   // 慢動作 0.7 秒
+      this.rayT = 1100; this.rayA = 0; this.rayCol = rc; this.rays.setVisible(true);
+      this.cameras.main.zoomTo(1.07, 180);
+      this.time.delayedCall(700, function () { self.cameras.main.zoomTo(1, 260); });
       this.dim.setAlpha(0);
-      this.ultImg.setFrame(tex).setVisible(true).setAlpha(0).setScale(0.25).setAngle(-25);
-      this.ultTxt.setText(kind === 'rain' ? '金幣雨！' : '雷冰風暴！').setColor(col).setVisible(true).setAlpha(0).setScale(0.5);
-      this.tweens.add({ targets: this.dim, alpha: 0.55, duration: 220, hold: 520, yoyo: true });
-      this.tweens.add({ targets: this.ultImg, alpha: 1, scale: 2.1, angle: 0, duration: 380, ease: 'Back.Out', hold: 360, yoyo: true,
+      this.tweens.add({ targets: this.dim, alpha: 0.62, duration: 200, hold: 620, yoyo: true });
+      this.barT.setY(-50); this.barB.setY(770);                           // 電影黑邊
+      this.tweens.add({ targets: this.barT, y: 50, duration: 220, hold: 700, yoyo: true, ease: 'Cubic.Out' });
+      this.tweens.add({ targets: this.barB, y: 670, duration: 220, hold: 700, yoyo: true, ease: 'Cubic.Out' });
+      this.ultImg.setFrame(tex).setVisible(true).setAlpha(0).setScale(0.2).setAngle(-80).setPosition(270, 320);
+      this.tweens.add({ targets: this.ultImg, alpha: 1, scale: 2.6, angle: 0, duration: 340, ease: 'Back.Out', hold: 420, yoyo: true,
         onComplete: function () { self.ultImg.setVisible(false); } });
-      this.tweens.add({ targets: this.ultTxt, alpha: 1, scale: 1.15, duration: 300, delay: 120, ease: 'Back.Out', hold: 420, yoyo: true,
+      this.ultGhost.forEach(function (gi, n) {                            // 殘影：三張比較大、半透明的圖示接力放大
+        gi.setFrame(tex).setVisible(true).setAlpha(0).setScale(0.3).setAngle(-60).setTint(rc);
+        self.tweens.add({ targets: gi, alpha: 0.5 - n * 0.12, scale: 3.0 + n * 0.6, angle: 0, duration: 360, delay: 80 + n * 70, ease: 'Cubic.Out', hold: 40, yoyo: true,
+          onComplete: function () { gi.setVisible(false); } });
+      });
+      this.ultTxt.setText(rain ? '金幣雨！' : '雷冰風暴！').setColor(col).setVisible(true).setAlpha(0).setScale(3.2).setPosition(270, 470);
+      this.tweens.add({ targets: this.ultTxt, alpha: 1, scale: 1.1, duration: 240, delay: 140, ease: 'Back.Out', hold: 500, yoyo: true,
         onComplete: function () { self.ultTxt.setVisible(false); } });
-      this.rings.spawn(270, 320, 30, 330, kind === 'rain' ? 0xffd23f : 0x9fe8ff, 650, 10);
-      this.rings.spawn(270, 320, 10, 220, 0xffffff, 520, 5);
+      this.ultSub.setText(rain ? '天上掉下大把金幣' : '全場落雷　敵人全部凍住').setVisible(true).setAlpha(0).setScale(0.6);
+      this.tweens.add({ targets: this.ultSub, alpha: 1, scale: 1, duration: 220, delay: 340, hold: 380, yoyo: true,
+        onComplete: function () { self.ultSub.setVisible(false); } });
+      this.rings.spawn(270, 320, 30, 380, rc, 700, 12);
+      this.rings.spawn(270, 320, 10, 260, 0xffffff, 560, 6);
+      this.rings.spawn(270, 320, 50, 460, rc, 900, 5);
+      this.cameras.main.shake(260, 0.006);
     }
-    storm() {                            // 先放施放動畫，再在約 0.55 秒後打出效果
+    drawRays(dt) {                                                         // 放射光芒：從大招圖示中心轉出去
+      if (this.rayT <= 0) return;
+      this.rayT -= dt;
+      var g = this.rays.clear();
+      if (this.rayT <= 0) { this.rays.setVisible(false); return; }
+      var p = 1 - this.rayT / 1100, a = (p < 0.2 ? p / 0.2 : (p > 0.75 ? (1 - p) / 0.25 : 1)) * 0.5, rot = p * 2.2, n = 14, k;
+      g.fillStyle(this.rayCol || 0xffffff, a);
+      for (k = 0; k < n; k++) {
+        var a0 = rot + k * (6.2832 / n), a1 = a0 + 0.14;
+        g.beginPath().moveTo(270, 320).lineTo(270 + Math.cos(a0) * 720, 320 + Math.sin(a0) * 720).lineTo(270 + Math.cos(a1) * 720, 320 + Math.sin(a1) * 720).closePath().fillPath();
+      }
+    }
+    addStrike(x, y, delay) {                                               // 一道落雷：由上到敵人頭上，抵達後炸出冰刺
+      var pts = [], n = 8, k, sx = x + (Math.random() - 0.5) * 70;
+      for (k = 0; k <= n; k++) {
+        var f = k / n;
+        pts.push([sx + (x - sx) * f + (k && k < n ? (Math.random() - 0.5) * 36 : 0), -20 + (y + 20) * f]);
+      }
+      this.strikes.push({ pts: pts, t: -delay, life: 340, x: x, y: y, hit: false });
+    }
+    drawStrikes(dt) {
+      var g = this.strikeGfx.clear(), i, k;
+      for (i = this.strikes.length - 1; i >= 0; i--) {
+        var st = this.strikes[i];
+        st.t += dt;
+        if (st.t < 0) continue;
+        if (!st.hit) {
+          st.hit = true;
+          this.rings.spawn(st.x, st.y, 4, 54, 0xffffff, 300, 5); this.rings.spawn(st.x, st.y, 6, 80, 0x9fe8ff, 460, 4);
+          this.parts.burst(st.x, st.y, 7, 0xdff6ff, 160, 'star'); this.parts.burst(st.x, st.y, 4, 0xfff6b0, 120, 'dot');
+          if (Math.random() < 0.5) TD.audio.hit();
+        }
+        if (st.t > st.life) { this.strikes.splice(i, 1); continue; }
+        var a = 1 - st.t / st.life, p = st.pts;
+        g.lineStyle(14 * a + 3, 0x7fd0ff, 0.35 * a).beginPath().moveTo(p[0][0], p[0][1]);
+        for (k = 1; k < p.length; k++) g.lineTo(p[k][0], p[k][1]);
+        g.strokePath();
+        g.lineStyle(6 * a + 1.5, 0xfff6b0, 0.9 * a).beginPath().moveTo(p[0][0], p[0][1]);
+        for (k = 1; k < p.length; k++) g.lineTo(p[k][0], p[k][1]);
+        g.strokePath();
+        g.lineStyle(2.5 * a + 1, 0xffffff, a).beginPath().moveTo(p[0][0], p[0][1]);
+        for (k = 1; k < p.length; k++) g.lineTo(p[k][0], p[k][1]);
+        g.strokePath();
+        var gr = Math.min(1, st.t / 120);                                // 冰刺：八個方向長出來
+        g.lineStyle(5 * a + 1, 0xcfefff, 0.9 * a);
+        for (k = 0; k < 8; k++) {
+          var an = k * 0.7854 + 0.2, len = (k % 2 ? 24 : 40) * gr;
+          g.beginPath().moveTo(st.x, st.y).lineTo(st.x + Math.cos(an) * len, st.y + Math.sin(an) * len * 0.8).strokePath();
+        }
+      }
+    }
+    storm() {                            // 先放施放動畫，再在約 0.6 秒後打出效果
       this.cine('storm');
       TD.audio.skillCast('thunder');
-      this.time.delayedCall(560, this.stormHit, [], this);
+      this.time.delayedCall(600, this.stormHit, [], this);
     }
     stormHit() {                         // 全場落雷＋冰凍：每隻剝 3 層、減速 3 秒；Boss 受小傷
-      this.cameras.main.flash(260, 255, 255, 255);
-      this.cameras.main.shake(380, 0.012);
-      this.rings.spawn(270, 360, 30, 620, 0xbfeaff, 800, 12);
-      this.rings.spawn(270, 360, 10, 440, 0xffffff, 640, 6);
-      for (var z = 0; z < 22; z++) this.parts.burst(Math.random() * 540, Math.random() * 720, 2, z % 2 ? 0xdff6ff : 0xfff6b0, 120, 'star');
-      var list = this.balloons.filter(function (b) { return b.active; }), k, bo;
+      this.cameras.main.flash(300, 255, 255, 255);
+      this.cameras.main.shake(460, 0.016);
+      this.rings.spawn(270, 360, 30, 700, 0xbfeaff, 900, 14);
+      this.rings.spawn(270, 360, 10, 500, 0xffffff, 700, 7);
+      this.rings.spawn(270, 360, 60, 800, 0x7fd0ff, 1100, 6);
+      var z, k;
+      for (z = 0; z < 36; z++) this.parts.burst(Math.random() * 540, Math.random() * 720, 2, z % 2 ? 0xdff6ff : 0xfff6b0, 140, 'star');
+      for (z = 0; z < 6; z++) this.addStrike(40 + z * 92 + Math.random() * 30, 120 + Math.random() * 480, z * 45);      // 滿版落雷（沒有敵人也有看頭）
+      var list = this.balloons.filter(function (b) { return b.active; });
       for (k = 0; k < list.length; k++) {
         var b = list[k];
-        if (k < this.bolts.length) {
-          bo = this.bolts[this.boltI = (this.boltI + 1) % this.bolts.length];
-          bo.col = 0xfff08a; bo.life = 260; bo.n = 3;
-          bo.x[0] = b.img.x + (Math.random() - 0.5) * 40; bo.y[0] = -10;
-          bo.x[1] = b.img.x + (Math.random() - 0.5) * 18; bo.y[1] = b.img.y * 0.5;
-          bo.x[2] = b.img.x; bo.y[2] = b.img.y;
-        }
+        if (k < 16) this.addStrike(b.img.x, b.img.y, 120 + k * 38);
         this.parts.burst(b.img.x, b.img.y, 6, 0xbfeaff, 120, 'star');
         if (b.type === 'boss') { this.damage(b, C.boss.hp * 0.06); this.applySlow(b, 0.4, 2500); }
         else { this.applySlow(b, 0.2, 3000); this.damage(b, 3); }
       }
+      this.floats.spawn(C.W / 2, C.H * 0.3, '全場凍結！', '#dff6ff', 36);
     }
     onSkill(kind) {
       if (kind !== 'rain') return;
       var self = this;
       this.cine('rain');
       TD.audio.skillCast('coin');
-      this.time.delayedCall(480, function () {              // 金幣從天空灑下來，閃光與飄字
-        self.cameras.main.flash(200, 255, 236, 160);
-        for (var k = 0; k < 46; k++) {
+      this.time.delayedCall(560, function () {              // 金幣瀑布：72 枚從天上灑下，金光閃閃
+        self.cameras.main.flash(240, 255, 236, 160);
+        self.cameras.main.shake(300, 0.008);
+        self.rings.spawn(270, 360, 30, 650, 0xffd23f, 900, 12);
+        for (var k = 0; k < 72; k++) {
           (function (k) {
-            self.time.delayedCall(k * 24, function () {
-              self.parts.spawn(20 + Math.random() * 500, -14, (Math.random() - 0.5) * 50, 260 + Math.random() * 160, 1500, 0.55, 0.55, 0xffffff, 'coin', 240);
-              if (k % 6 === 0) self.parts.burst(40 + Math.random() * 460, 80 + Math.random() * 520, 2, 0xffd23f, 90, 'star');
+            self.time.delayedCall(k * 18, function () {
+              self.parts.spawn(10 + Math.random() * 520, -14, (Math.random() - 0.5) * 60, 280 + Math.random() * 200, 1700, 0.5 + Math.random() * 0.3, 0.5, 0xffffff, 'coin', 260);
+              if (k % 4 === 0) self.parts.burst(30 + Math.random() * 480, 80 + Math.random() * 560, 3, 0xffd23f, 110, 'star');
+              if (k % 12 === 0) self.rings.spawn(30 + Math.random() * 480, 120 + Math.random() * 480, 4, 46, 0xfff3b0, 380, 3);
             });
           })(k);
         }
-        self.floats.spawn(C.W / 2, C.H / 2 - 20, '+80 金幣', '#ffe27a', 46);
+        self.floats.spawn(C.W / 2, C.H / 2 - 20, '+80 金幣', '#ffe27a', 52);
       });
     }
 
@@ -690,6 +823,7 @@
     /* ---- 每幀 ---- */
     update(time, delta) {
       var t0 = performance.now(), S = TD.state, dt = Math.min(delta, 50) * TD.SPEED;
+      if (this.slowT > 0) { this.slowT -= delta; dt *= 0.3; }          // 大招施放時短暫慢動作
       TD.Quality.tick(delta, time);
       if (S.paused) return;
       this.gt += dt; time = this.gt;      // 遊戲時鐘（測試加速時與真實時間脫鉤）
@@ -705,7 +839,7 @@
         this.clutchCheck(performance.now());
       }
       this.towers.update(time, dt, gw, run);
-      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt); this.rings.update(dt); this.fadeScorch(dt);
+      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt); this.rings.update(dt); this.fadeScorch(dt); this.updatePicks(delta); this.drawStrikes(delta); this.drawRays(delta);
       this.flyers.update(dt, function () { TD.emit('coinarrive'); });
       if (!run && this.over) this.moveBalloons(time, 0);
       this.jsMs += (performance.now() - t0 - this.jsMs) * 0.05;

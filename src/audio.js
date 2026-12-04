@@ -151,7 +151,7 @@
   function LP(f, q) { return { t: 'lowpass', f: f, q: q || 0.7 }; }
 
   // ---------- 音檔層：載入、播放；失敗一律回報 false 讓呼叫端退回合成 ----------
-  var BASE = 'assets/audio/', AV = '?v=1';
+  var BASE = 'assets/audio/', AV = '?v=2';   // 換了任何音檔內容就要升這個版本號（assets 設了一年快取，同網址會拿到舊檔）
   // 實際存在的檔案清單（build 完對照 assets/audio/，selftest 會核對檔案真的在磁碟上）
   var AVAIL = {};
   // 2026-12-04：短音效與過關失敗短曲由 Lyria（帳號 A）生成，tools/gen_sfx.sh 生成、tools/pack_audio.py 裁切；新增檔案後把檔名補進下面清單

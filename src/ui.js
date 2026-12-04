@@ -340,7 +340,7 @@
     el.cbar = $('comboBar'); el.cfill = $('comboFill'); el.ctext = $('comboText');
     el.chint = $('coinHint'); el.hint = $('hint'); el.banner = $('banner'); el.edge = $('edge'); el.panel = $('panel');
     floaters(); updateBest();
-    $('buildTag').textContent = '版本 ' + TD.BUILD;
+    $('buildTag').textContent = '水晶保衛戰 ' + TD.BUILD;
     $('btnHow').addEventListener('pointerdown', function (e) { e.preventDefault(); U.openHow(false); });
     $('btnPause').addEventListener('pointerdown', function (e) {       // 暫停鈕是開關：再按一次就繼續
       e.preventDefault();

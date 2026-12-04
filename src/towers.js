@@ -307,7 +307,7 @@
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
       if (!b.active || overkill(b) || b.s <= 0 || !this.inRange(p, b, r)) continue;
-      var sc = b.s - (frost && gt < b.slowUntil ? 400 : 0);   // 冰霜塔優先打還沒被減速的
+      var sc = (b.pr || 0) * 1000 - (frost && gt < b.slowUntil ? 400 : 0);   // 離出口最近的優先（多路線用進度比例）；冰霜塔優先打還沒被減速的
       if (sc > bs) { bs = sc; best = b; }
     }
     return best;
@@ -358,7 +358,7 @@
       for (i = 0; i < list.length; i++) {
         var b = list[i];
         if (!b.active || b === first || out.indexOf(b) >= 0 || overkill(b) || b.s <= 0 || !this.inRange(p, b, r)) continue;
-        if (b.s > bs) { bs = b.s; best = b; }
+        if ((b.pr || 0) > bs) { bs = b.pr || 0; best = b; }
       }
       if (!best) break;
       out.push(best);

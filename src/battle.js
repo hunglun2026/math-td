@@ -3,13 +3,18 @@
 (function () {
   var TD = window.TD = window.TD || {};
   var C = TD.CFG, M, i;
-  var PATH, N, CUM, TOTAL, FLY;
-  function setMap(m) {                  // 換關時重算路徑長度與飛行怪的直線航道
-    M = TD.MAP = m; PATH = m.path; N = PATH.length; CUM = [0];
-    for (var k = 1; k < N; k++) CUM[k] = CUM[k - 1] + Math.hypot(PATH[k][0] - PATH[k - 1][0], PATH[k][1] - PATH[k - 1][1]);
-    TOTAL = CUM[N - 1];
-    var a = PATH[0], z = PATH[N - 1];
-    FLY = { x0: a[0], y0: a[1], x1: z[0], y1: z[1], len: Math.hypot(z[0] - a[0], z[1] - a[1]) };
+  var LANES, FLYS;                      // 每張地圖可有多條路線（多入口、分岔、匯流）；一隻敵人整趟只走自己那一條 lane
+  function setMap(m) {                  // 換關時重算每條路線的長度與飛行怪的直線航道
+    M = TD.MAP = m;
+    var list = m.paths && m.paths.length ? m.paths : [m.path];
+    LANES = []; FLYS = [];
+    list.forEach(function (PATH) {
+      var N = PATH.length, CUM = [0];
+      for (var k = 1; k < N; k++) CUM[k] = CUM[k - 1] + Math.hypot(PATH[k][0] - PATH[k - 1][0], PATH[k][1] - PATH[k - 1][1]);
+      LANES.push({ P: PATH, N: N, CUM: CUM, TOTAL: CUM[N - 1] });
+      var a = PATH[0], z = PATH[N - 1];
+      FLYS.push({ x0: a[0], y0: a[1], x1: z[0], y1: z[1], len: Math.hypot(z[0] - a[0], z[1] - a[1]) });
+    });
   }
   setMap(TD.MAPS[0]);
   /* 特殊敵人用的圖（圖集裡有才用，沒有就退回氣球加著色）：h 顯示高度 px */
@@ -197,11 +202,13 @@
       var d = ART[type];
       return d && this.textures.getFrame('a', d[0]) ? d : null;
     }
-    spawn(type, layer, s0) {
+    nextLane() { this.laneRR = ((this.laneRR || 0) + 1) % LANES.length; return this.laneRR; }
+    spawn(type, layer, s0, lane) {
       var b = null, k;
       for (k = 0; k < this.balloons.length; k++) if (!this.balloons[k].active) { b = this.balloons[k]; break; }
       if (!b) return false;         // 池子滿了：回傳 false，讓出怪稍後再試，不能憑空少一顆
-      b.active = true; b.gen++; b.type = type; b.s = s0 || 0; b.idx = 0; b.pend = 0; b.sq = 0; b.stunUntil = 0;
+      b.active = true; b.gen++; b.type = type; b.s = s0 || 0; b.idx = 0; b.pend = 0; b.sq = 0; b.stunUntil = 0; b.pr = 0;
+      b.lane = lane !== undefined ? lane : (type === 'boss' ? 0 : this.nextLane());
       b.slowOn = false; b.slowUntil = 0; b.slowMul = 1; b.untarget = false; b.nextHeal = this.gt + 2500; b.art = false;
       b.img.clearTint().setAlpha(1).setOrigin(0.5, 0.6);
       if (type === 'boss') {
@@ -233,7 +240,7 @@
           if (type === 'fly') b.base = 0.58;
         }
       }
-      var p0 = type === 'fly' ? [FLY.x0, FLY.y0] : [PATH[0][0], PATH[0][1]];
+      var p0 = type === 'fly' ? [FLYS[b.lane].x0, FLYS[b.lane].y0] : [LANES[b.lane].P[0][0], LANES[b.lane].P[0][1]];
       b.img.setPosition(p0[0], p0[1]).setScale(b.base).setVisible(true).setActive(true);
       var ss = type === 'boss' ? 0.62 : 0.26 * (b.base * b.img.height / BALLOON_H);
       b.shadow.setScale(ss, ss * 0.6).setVisible(true);
@@ -281,20 +288,21 @@
           if (time >= b.slowUntil) { b.slowOn = false; this.retint(b); } else sp *= b.slowMul;
         }
         b.s += sp * d;
-        var x, y;
+        var x, y, L = LANES[b.lane], FY = FLYS[b.lane];
         if (fly) {
-          if (b.s >= FLY.len) { this.leak(b); continue; }
-          var f = b.s / FLY.len;
-          x = FLY.x0 + (FLY.x1 - FLY.x0) * f; y = FLY.y0 + (FLY.y1 - FLY.y0) * f + Math.sin(time * 0.004 + b.phase) * 6;
+          if (b.s >= FY.len) { this.leak(b); continue; }
+          var f = b.s / FY.len; b.pr = f;
+          x = FY.x0 + (FY.x1 - FY.x0) * f; y = FY.y0 + (FY.y1 - FY.y0) * f + Math.sin(time * 0.004 + b.phase) * 6;
         } else {
-          if (b.s >= TOTAL) { this.leak(b); continue; }
-          while (b.idx < N - 2 && CUM[b.idx + 1] < b.s) b.idx++;
-          var t = (b.s - CUM[b.idx]) / (CUM[b.idx + 1] - CUM[b.idx]);
-          x = PATH[b.idx][0] + (PATH[b.idx + 1][0] - PATH[b.idx][0]) * t;
-          y = PATH[b.idx][1] + (PATH[b.idx + 1][1] - PATH[b.idx][1]) * t;
+          if (b.s >= L.TOTAL) { this.leak(b); continue; }
+          b.pr = b.s / L.TOTAL;
+          while (b.idx < L.N - 2 && L.CUM[b.idx + 1] < b.s) b.idx++;
+          var t = (b.s - L.CUM[b.idx]) / (L.CUM[b.idx + 1] - L.CUM[b.idx]);
+          x = L.P[b.idx][0] + (L.P[b.idx + 1][0] - L.P[b.idx][0]) * t;
+          y = L.P[b.idx][1] + (L.P[b.idx + 1][1] - L.P[b.idx][1]) * t;
         }
         if (b.type === 'ghost') {          // 幽靈：走過一半才現形；被冰霜減速的也看得到
-          var hid = b.s < TOTAL * 0.5 && !b.slowOn;
+          var hid = b.pr < 0.5 && !b.slowOn;
           if (hid !== b.untarget) { b.untarget = hid; b.img.setAlpha(hid ? 0.38 : 1); if (!hid) this.parts.burst(x, y - 10, 8, 0xd8f0ff, 120, 'star'); }
         }
         if (b.type === 'healer') this.healTick(b, time);
@@ -595,11 +603,11 @@
         this.floats.spawn(b.img.x, b.img.y - 20, '+' + C.lucky.bonus, '#ffe27a', 30);
         TD.audio.upgrade();
       }
-      var split = b.type === 'slime', s0 = b.s;
+      var split = b.type === 'slime', s0 = b.s, ln = b.lane;
       if (this.focus === b) this.focus = null;
       this.release(b);
       if (split) {                       // 史萊姆分裂：原地冒出 2 隻小的，一前一後
-        this.spawn('mini', 1, s0 + 10); this.spawn('mini', 1, Math.max(0, s0 - 12));
+        this.spawn('mini', 1, s0 + 10, ln); this.spawn('mini', 1, Math.max(0, s0 - 12), ln);
         this.parts.burst(b.img.x, b.img.y, 6, 0x9bf08a, 110, 'dot');
       }
     }
@@ -642,7 +650,7 @@
       }
       if (sp.indexOf('summon') >= 0 && !this.summoned && b.hp <= b.maxHp * 0.5) {   // 魔王：半血召喚一排小兵
         this.summoned = true;
-        for (var q = 0; q < 8; q++) this.spawn('n', 3, Math.max(0, b.s - 20 - q * 34));
+        for (var q = 0; q < 8; q++) this.spawn('n', 3, Math.max(0, b.s - 20 - q * 34), b.lane);
         this.floats.spawn(b.img.x, b.img.y - 70, '魔王召喚！', '#ffb0b0', 32);
         this.cameras.main.shake(260, 0.009);
         this.parts.burst(b.img.x, b.img.y, 24, 0xff7a3d, 240, 'star');
@@ -887,7 +895,7 @@
       var best = null, k;
       for (k = 0; k < this.balloons.length; k++) {
         var b = this.balloons[k];
-        if (b.active && !b.crown && b.type === 'n' && (!best || b.s > best.s)) best = b;
+        if (b.active && !b.crown && b.type === 'n' && (!best || b.pr > best.pr)) best = b;
       }
       if (!best) return;
       for (k = 0; k < this.crowns.length; k++) {
@@ -915,7 +923,7 @@
       var S = TD.state, urgent = S.lives <= Math.ceil(C.lives * 0.25);
       for (var k = 0; k < this.balloons.length && !urgent; k++) {
         var b = this.balloons[k];
-        if (b.active && b.type !== 'boss' && b.type !== 'fly' && b.type !== 'lucky' && (TOTAL - b.s) / C.layerSpeed[Math.max(1, b.layers)] < 3 && b.s > TOTAL * 0.6) urgent = true;
+        if (b.active && b.type !== 'boss' && b.type !== 'fly' && b.type !== 'lucky' && (LANES[b.lane].TOTAL - b.s) / C.layerSpeed[Math.max(1, b.layers)] < 3 && b.pr > 0.6) urgent = true;
       }
       if (urgent !== S.clutch) { S.clutch = urgent; TD.emit('clutch', urgent); }
     }

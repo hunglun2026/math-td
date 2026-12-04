@@ -1,7 +1,7 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.BUILD = 'v1.11.0';           // 三段式版本號，顯示在「?」說明頁底部。小改動加最後一位，新功能加中間，大改版加第一位（v1.9 之前是 b1~b9）
-TD.ASSET_V = '7';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
+TD.BUILD = 'v1.12.0';           // 三段式版本號，顯示在「?」說明頁底部。小改動加最後一位，新功能加中間，大改版加第一位（v1.9 之前是 b1~b9）
+TD.ASSET_V = '8';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
   W: 540, H: 720,
@@ -145,13 +145,13 @@ function autoWaves(n, l0, kinds, bossLayer) {
 }
 var ALL = [2, 3, 4, 5, 6, 7, 8, 9];
 TD.LEVELS.push(
-  { id: 'forest2', ring: 0, name: '月夜森林', sub: '全部乘法 挑戰', map: 0, tables: ALL, startCoins: 360, newTip: '夜裡的森林，敵人更硬了', bg: 0x2a3a5a, ambient: 'forest',
+  { id: 'forest2', ring: 0, name: '雙路森林', sub: '兩個入口　全部乘法', map: 6, tables: ALL, startCoins: 360, newTip: '兩個入口都會來敵人，塔蓋在匯流口最有效', bg: 0x2a3a5a, ambient: 'forest',
     boss: boss({ hp: 240, frame: 'boss', name: '月夜樹王', special: 'summon' }), tone: [[1, 0x9fb0e0, 0.3], [8, 0x7f8fe0, 0.34]], waves: autoWaves(10, 3, ['slime', 'dash', 'healer'], 4) },
-  { id: 'desert2', ring: 1, name: '風暴沙丘', sub: '全部乘法 挑戰', map: 1, tables: ALL, startCoins: 380, newTip: '風沙裡的敵人又快又多', bg: 0xe7b66a, ambient: 'desert',
+  { id: 'desert2', ring: 1, name: '綠洲環道', sub: '分兩路繞綠洲　全部乘法', map: 7, tables: ALL, startCoins: 380, newTip: '敵人分左右兩路繞綠洲，綠洲裡的塔兩邊都打得到', bg: 0xe7b66a, ambient: 'desert',
     boss: boss({ hp: 270, frame: 'boss2', name: '風暴甲蟲', special: 'freeze' }), tone: [[1, 0xffc27a, 0.2], [9, 0xff8a5a, 0.28]], waves: autoWaves(11, 3, ['dash', 'fly', 'slime', 'ghost'], 4) },
-  { id: 'ice2', ring: 2, name: '極光冰原', sub: '全部乘法 挑戰', map: 2, tables: ALL, startCoins: 400, newTip: '極光之下，幽靈和飛行怪成群出現', bg: 0xbfd3ee, ambient: 'ice',
+  { id: 'ice2', ring: 2, name: '雙路冰原', sub: '兩條路匯流　全部乘法', map: 8, tables: ALL, startCoins: 400, newTip: '兩條路在中間匯合，匯合點是守備重點', bg: 0xbfd3ee, ambient: 'ice',
     boss: boss({ hp: 290, frame: 'boss3', name: '極光冰龍王', special: 'freeze+summon' }), tone: [[1, 0xc0d0ff, 0.22], [10, 0xb79cff, 0.3]], waves: autoWaves(11, 3, ['fly', 'ghost', 'healer', 'slime'], 5) },
-  { id: 'lava2', ring: 3, name: '深淵熔岩', sub: '全部乘法 挑戰', map: 3, tables: ALL, startCoins: 420, newTip: '深淵裡的祭司成群，優先集火', bg: 0x2a1a2a, ambient: 'lava',
+  { id: 'lava2', ring: 3, name: '三叉熔岩', sub: '三個入口　全部乘法', map: 9, tables: ALL, startCoins: 420, newTip: '三個入口同時進攻，匯流口後面蓋滿塔', bg: 0x2a1a2a, ambient: 'lava',
     boss: boss({ hp: 300, frame: 'boss4', name: '深淵魔王', special: 'freeze+summon' }), tone: [[1, 0xffb27a, 0.22], [10, 0xff5a6a, 0.3]], waves: autoWaves(12, 4, ['healer', 'dash', 'fly', 'ghost', 'slime'], 5) },
   { id: 'sky', ring: 2, name: '雲端天空城', sub: '全部乘法 高手', map: 4, tables: ALL, startCoins: 440, newTip: '天空城的敵人什麼都有', bg: 0xcfe8ff, ambient: 'ice',
     boss: boss({ hp: 440, frame: 'boss3', name: '天空守衛', special: 'freeze+summon' }), tone: [[1, 0xffffff, 0], [10, 0xffd9a0, 0.22]], waves: autoWaves(12, 4, ['fly', 'healer', 'dash', 'ghost', 'slime'], 5) },

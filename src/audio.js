@@ -154,10 +154,10 @@
   var BASE = 'assets/audio/', AV = '?v=1';
   // 實際存在的檔案清單（build 完對照 assets/audio/，selftest 會核對檔案真的在磁碟上）
   var AVAIL = {};
-  // 短音效與過關失敗短曲目前沒有檔案（Lyria 額度用完），加進 assets/audio/ 後把檔名補進這份清單就會自動啟用：
-  // jingle_win jingle_lose sfx_fire_crystal sfx_fire_frost sfx_fire_fire sfx_fire_bolt sfx_explode sfx_pop sfx_coin sfx_coinRain
-  // sfx_ding sfx_wrong sfx_upgrade sfx_build sfx_sell sfx_skill sfx_bossIn sfx_bossDown sfx_combo
-  ['bgm_forest', 'bgm_desert', 'bgm_ice', 'bgm_lava', 'bgm_boss',
+  // 2026-12-04：短音效與過關失敗短曲由 Lyria（帳號 A）生成，tools/gen_sfx.sh 生成、tools/pack_audio.py 裁切；新增檔案後把檔名補進下面清單
+  ['bgm_forest', 'bgm_desert', 'bgm_ice', 'bgm_lava', 'bgm_boss', 'jingle_win', 'jingle_lose',
+    'sfx_fire_crystal', 'sfx_fire_frost', 'sfx_fire_fire', 'sfx_fire_bolt', 'sfx_explode', 'sfx_pop', 'sfx_coin', 'sfx_coinRain',
+    'sfx_ding', 'sfx_wrong', 'sfx_upgrade', 'sfx_build', 'sfx_sell', 'sfx_skill', 'sfx_bossIn', 'sfx_bossDown', 'sfx_combo',
     'voice_waveStart', 'voice_boss', 'voice_shieldBreak', 'voice_combo', 'voice_skillReady', 'voice_win', 'voice_lose'
   ].forEach(function (k) { AVAIL[k] = 1; });
   var BUF = {}, BAD = {}, WAIT = {};      // 已解碼、失敗、載入中的回呼

@@ -87,7 +87,7 @@ export function validate(b) {
   for (const k of ['level', 'score', 'stars', 'correct', 'answered', 'maxCombo', 'lives']) if (!isInt(b[k])) return 'format';
   if (b.wave === undefined) b.wave = 0;
   if (!isInt(b.wave)) return 'format';
-  if (b.mode === undefined) b.mode = 'e';           // e 高手模式（原本的流暢模式）、n 正常模式（新節奏）；兩種模式分開排行
+  if (b.mode === undefined) b.mode = 'e';           // e 高手模式（原本的流暢模式）、n 一般模式（新節奏）；兩種模式分開排行
   if (b.mode !== 'e' && b.mode !== 'n') return 'format';
   return null;
 }
@@ -127,7 +127,7 @@ async function readList(kv, key) {
 
 // 處理一次提交。ctx 內含已清理的值；回傳 API 結果物件
 export async function recordScore(kv, h, name, b) {
-  const field = b.mode === 'n' ? 'nm' : 'b';         // 高手模式沿用 p.b 與 top:N；正常模式用 p.nm 與 top:nN（p.n 是暱稱，不能用）
+  const field = b.mode === 'n' ? 'nm' : 'b';         // 高手模式沿用 p.b 與 top:N；一般模式用 p.nm 與 top:nN（p.n 是暱稱，不能用）
   const prefix = b.mode === 'n' ? 'top:n' : 'top:';
   const p = (await kv.get('p:' + h, { type: 'json' })) || { n: name, b: new Array(LEVELS).fill(null) };
   if (!Array.isArray(p.b) || p.b.length !== LEVELS) p.b = new Array(LEVELS).fill(null);

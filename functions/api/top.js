@@ -6,7 +6,7 @@ export async function onRequestGet({ request, env }) {
     if (!env.SCORES) return fail('server', 500);
     const sp = new URL(request.url).searchParams, q = sp.get('level'), m = sp.get('mode');
     if (m !== null && m !== 'e' && m !== 'n') return fail('range');
-    const prefix = m === 'n' ? 'top:n' : 'top:';       // mode=n 正常模式榜；沒帶或 e 是高手模式（原本）榜
+    const prefix = m === 'n' ? 'top:n' : 'top:';       // mode=n 一般模式榜；沒帶或 e 是高手模式（原本）榜
     let key, level;
     if (q === 'all') {
       key = prefix + 'all';

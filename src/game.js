@@ -48,7 +48,7 @@
       gold = R.base + Math.min(s.combo - 1, R.maxCombo) * R.perCombo;
       if (q.bounty) gold *= R.bounty;
       s.setCount++;
-      if (TD.CFG.pace.rest && s.setCount >= R.setSize) {   // （正常模式）每答對 5 題結算一組：加獎金、全對多給大招氣，再進入觀戰空檔
+      if (TD.CFG.pace.rest && s.setCount >= R.setSize) {   // （一般模式）每答對 5 題結算一組：加獎金、全對多給大招氣，再進入觀戰空檔
         setDone = true;
         var bonus = s.setPerfect ? R.setPerfect : R.setBonus;
         gold += bonus;
@@ -56,7 +56,7 @@
         s.sets++; s.setCount = 0; s.setPerfect = true; setBonusGold = bonus;
       }
     } else {
-      s.combo = TD.CFG.pace.comboDrop ? Math.max(0, s.combo - TD.CFG.pace.comboDrop) : 0;   // 正常模式連擊只降 2；高手模式歸零
+      s.combo = TD.CFG.pace.comboDrop ? Math.max(0, s.combo - TD.CFG.pace.comboDrop) : 0;   // 一般模式連擊只降 2；高手模式歸零
       s.setPerfect = false;
       s.energy = Math.max(0, s.energy - 2);          // 答錯只扣 2 格，不歸零
       gold = Math.round(R.base * R.wrongRatio);

@@ -192,7 +192,7 @@
     $('scrLevels').classList.add('show');
   };
 
-  /* ---- 模式切換（正常模式／高手模式） ---- */
+  /* ---- 模式切換（一般模式／高手模式） ---- */
   function renderMode() {
     var box = $('modeBox'); box.textContent = '';
     ['normal', 'expert'].forEach(function (k) {

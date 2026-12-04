@@ -1,6 +1,6 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.BUILD = '12/05 b7';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
+TD.BUILD = '12/05 b8';          // 顯示在開始畫面底部，確認玩家拿到的是哪一版（每次發布改一下）
 TD.ASSET_V = '7';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
@@ -159,13 +159,13 @@ TD.LEVELS.push(
     boss: boss({ hp: 460, frame: 'boss5', name: '黑暗水晶', special: 'freeze+summon' }), tone: [[1, 0xc9b5ff, 0.2], [12, 0xff7aa0, 0.3]], waves: autoWaves(14, 4, ['healer', 'fly', 'ghost', 'dash', 'slime'], 5) }
 );
 
-/* 兩種玩法（2026-12-05 Steve：新節奏叫「正常模式」，原本的叫「高手模式」，兩套分開保留）
- * normal 正常模式：答完停一下、每答對 5 題水晶充能讓玩家看戰場、答錯沒金幣（與 geminiA 討論後的新節奏）
+/* 兩種玩法（2026-12-05 Steve：新節奏叫「一般模式」，原本的叫「高手模式」，兩套分開保留）
+ * normal 一般模式：答完停一下、每答對 5 題水晶充能讓玩家看戰場、答錯沒金幣（與 geminiA 討論後的新節奏）
  * expert 高手模式：原本的流暢玩法，答題不間斷、答錯給一半金幣、手快的人賺更多
  * api：排行榜分榜用的代碼（e 高手、n 正常） */
 TD.MODES = {
   normal: {
-    name: '正常模式', desc: '答完會停一下，每答對 5 題水晶充能，有時間看戰場', api: 'n',
+    name: '一般模式', desc: '答完會停一下，每答對 5 題水晶充能，有時間看戰場', api: 'n',
     reward: { base: 14, perCombo: 1, maxCombo: 4, wrongRatio: 0, bounty: 3, setSize: 5, setBonus: 25, setPerfect: 40 },
     pace: { correctMs: 750, wrongMs: 1400, rest: true, restMs: 3500, restLockMs: 1500, restBoost: 0.8, ultBase: 10, ultSetPerfect: 2, comboDrop: 2 },
     waveGap: 10000, clearGap: 3000

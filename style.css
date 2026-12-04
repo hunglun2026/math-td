@@ -208,3 +208,14 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 .lvcard .st{font-size:15px}
 .lvcard .no{width:36px;height:36px;font-size:19px}
 .lvcard{gap:9px}
+
+/* ---- 圖示版 UI ---- */
+#preview b,#preview span{display:flex;align-items:center;gap:3px}
+.sk{display:flex;align-items:center;gap:4px;padding:0 8px 0 4px}
+.sk .spr{flex:none}
+.sw{display:inline-block;margin:0 2px}
+.stars .sw{filter:drop-shadow(0 3px 0 #d9ccff)}
+.lvcard .st.stars3 .sw{margin:0 -1px}
+#lvStars{display:flex;align-items:center;justify-content:flex-end}
+.talRow .spr{flex:none}
+#scrLevels{background:linear-gradient(#fff3,#fff3),url(assets/select_bg.webp?v=7) center/cover no-repeat,#c9b5ff}

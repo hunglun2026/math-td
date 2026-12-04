@@ -4,6 +4,7 @@
   var C = TD.CFG, U = TD.ui = {};
   function $(id) { return document.getElementById(id); }
   var el = {}, shown = {}, dirty = false, hintT = 0, lastPop = 0;
+  var ICONS = { slime: 'slime', dash: 'ico_boots', fly: 'ico_balloon', ghost: 'ico_ghost', healer: 'ico_heal', lucky: 'ico_bag', boss: 'ico_boss' };
   var NAMES = { slime: '分裂', dash: '暴衝', fly: '飛行', ghost: '幽靈', healer: '補血', lucky: '寶藏', boss: 'Boss' };
   var TIPS = {
     slime: '史萊姆被打爆會分裂成兩隻，濺射塔最划算', dash: '沙蟲會突然暴衝，別只守在入口',
@@ -171,14 +172,15 @@
       card.appendChild(mk('div', 'no', String(i + 1)));
       var tx = mk('div', 'tx'); tx.appendChild(mk('div', 'nm', L.name)); tx.appendChild(mk('div', 'sb', ok ? L.sub : '先通過上一關')); card.appendChild(tx);
       var sp = mk('div', 'st');
-      if (ok) for (var k = 0; k < 3; k++) sp.appendChild(mk('span', k < st[i] ? '' : 'off', '★'));
+      if (ok) { sp.classList.add('stars3'); fillStars(sp, st[i], 20); }
       else sp.textContent = '未解鎖';
       if (TD.ATLAS.frames['card' + (i % 4)]) { var cs = sprite('card' + (i % 4), 44); card.appendChild(cs); }
       card.appendChild(sp);
       if (ok) card.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(i); });
       box.appendChild(card);
     });
-    $('lvStars').textContent = '★ ' + total;
+    $('lvStars').textContent = '';
+    $('lvStars').appendChild(starSprite(true, 22)); $('lvStars').appendChild(document.createTextNode(' ' + total));
     $('talFree').textContent = '可用星星 ' + TD.starsFree();
     $('scrStart').classList.remove('show'); $('scrEnd').classList.remove('show');
     $('scrLevels').classList.add('show');
@@ -190,6 +192,7 @@
     $('talSub').textContent = '可用星星：' + TD.starsFree();
     Object.keys(TD.TALENTS).forEach(function (k) {
       var T = TD.TALENTS[k], lv = TD.talentLevel(k), row = mk('div', 'talRow'), tx = mk('div', 'tx');
+      row.appendChild(sprite('tal_' + k, 44));
       tx.appendChild(mk('div', 'tn', T.name));
       var nowV = T.vals[lv], nextV = T.vals[Math.min(3, lv + 1)];
       tx.appendChild(mk('div', 'td', T.desc + '　' + T.unit + nowV + (lv < 3 ? ' → ' + T.unit + nextV : '（滿級）')));
@@ -201,16 +204,19 @@
     });
   }
 
-  function stars(n) {
-    var s = '';
-    for (var i = 0; i < 3; i++) s += '<span class="' + (i < n ? '' : 'off') + '">⭐</span>';
-    return s;
+  function starSprite(on, h) {         // 星星圖示；圖集沒有就退回文字星星
+    var has = TD.ATLAS.frames[on ? 'tal_star' : 'tal_staroff'];
+    return has ? sprite(on ? 'tal_star' : 'tal_staroff', h) : mk('span', on ? '' : 'off', '⭐');
+  }
+  function fillStars(box, n, h) {
+    box.textContent = '';
+    for (var i = 0; i < 3; i++) { var w = mk('span', 'sw'); w.appendChild(starSprite(i < n, h)); box.appendChild(w); }
   }
   function showEnd(won) {
     var S = TD.state, st = TD.stars(), acc = S.answered ? Math.round(S.correct / S.answered * 100) : 0;
-    $('endTitle').textContent = won ? TD.level.name + '　守住了！' : '再接再厲';
+    $('endTitle').textContent = won ? '守住了！' : '再接再厲';
     $('btnNextLv').style.display = won && TD.levelIndex + 1 < TD.LEVELS.length ? '' : 'none';
-    $('endStars').innerHTML = stars(st);
+    fillStars($('endStars'), st, 54);
     $('endStats').innerHTML = '<div><b>' + acc + '%</b>正確率</div><div><b>' + S.maxCombo + '</b>最高連擊</div><div><b>' + S.answered + '</b>答題數</div>';
     var wr = Object.keys(S.wrong).sort(function (a, b) { return S.wrong[b] - S.wrong[a]; }).slice(0, 3);
     var box = $('endWeak');
@@ -246,6 +252,8 @@
     $('btnTalClose').addEventListener('pointerdown', function (e) { e.preventDefault(); $('scrTal').classList.remove('show'); U.showLevels(); });
     $('btnTalReset').addEventListener('pointerdown', function (e) { e.preventDefault(); TD.resetTalents(); renderTal(); });
     el.gems = $('gems'); el.storm = $('btnStorm'); el.rain = $('btnRain'); el.prev = $('preview');
+    el.storm.insertBefore(sprite('skill_storm', 26), el.storm.firstChild);
+    el.rain.insertBefore(sprite('skill_rain', 26), el.rain.firstChild);
     el.storm.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.useSkill('storm'); });
     el.rain.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.useSkill('rain'); });
 
@@ -268,8 +276,10 @@
     TD.on('preview', function (d) {
       el.prev.textContent = '';
       if (!d || !d.types.length) { el.prev.classList.remove('on'); return; }
-      el.prev.appendChild(mk('b', '', '下一波'));
-      d.types.forEach(function (t) { el.prev.appendChild(mk('span', t === 'boss' ? 'boss' : '', NAMES[t] || t)); });
+      var wb = mk('b'); wb.appendChild(sprite('ico_warn', 20)); wb.appendChild(document.createTextNode('下一波')); el.prev.appendChild(wb);
+      d.types.forEach(function (t) {
+        var sp = mk('span', t === 'boss' ? 'boss' : ''); sp.appendChild(sprite(ICONS[t], 20)); sp.appendChild(document.createTextNode(NAMES[t] || t)); el.prev.appendChild(sp);
+      });
       el.prev.classList.add('on');
     });
     TD.on('leak', function () {

@@ -13,7 +13,8 @@
       coins: C.startCoins, lives: C.lives, wave: 0,
       combo: 0, maxCombo: 0, answered: 0, correct: 0, wrong: {},
       lastAnswerAt: performance.now(), clutch: false,
-      running: false, paused: false, won: false, built: 0
+      running: false, paused: false, won: false, built: 0,
+      energy: 0, skillUsed: 0
     };
     TD.emit('hud');
   };
@@ -43,10 +44,12 @@
       s.correct++;
       s.combo++;
       if (s.combo > s.maxCombo) s.maxCombo = s.combo;
+      s.energy = Math.min(TD.energyNeed(), s.energy + 1);
       gold = R.base + Math.min(s.combo - 1, R.maxCombo) * R.perCombo;
       if (q.bounty) gold *= R.bounty;
     } else {
       s.combo = 0;
+      s.energy = Math.max(0, s.energy - 2);          // 答錯只扣 2 格，不歸零
       gold = Math.round(R.base * R.wrongRatio);
       s.wrong[q.key] = (s.wrong[q.key] || 0) + 1;
     }
@@ -54,12 +57,54 @@
     return { ok: ok, gold: gold, combo: s.combo, tier: TD.heatTier() };
   };
 
+  /* 三星：只看水晶剩多少血（過關 1 星、剩 60% 以上 2 星、剩 90% 以上 3 星） */
   TD.stars = function () {
     var s = TD.state;
     if (!s.won) return 0;
-    var acc = s.answered ? s.correct / s.answered : 0;
-    return acc >= 0.9 ? 3 : (acc >= 0.7 ? 2 : 1);
+    var r = s.lives / TD.CFG.lives;
+    return r >= 0.9 ? 3 : (r >= 0.6 ? 2 : 1);
   };
+
+  /* ---- 大招：答對集氣，集滿後手動施放 ---- */
+  TD.energyNeed = function () { return 8 - TD.talentLevel('charge'); };
+  TD.skillReady = function () { return TD.state.running && TD.state.energy >= TD.energyNeed(); };
+  TD.useSkill = function (kind) {
+    var s = TD.state;
+    if (!TD.skillReady() || s.paused) return false;
+    s.energy = 0; s.skillUsed++;
+    if (kind === 'rain') TD.addCoins(80); else TD.emit('storm');
+    TD.emit('skill', kind); TD.emit('hud');
+    return true;
+  };
+
+  /* ---- 進度：每關最高星數、永久天賦（用星星換，可隨時重置） ---- */
+  var TAL = {
+    coin:   { name: '富豪起手', desc: '每關開局金幣', unit: '+', vals: [0, 30, 60, 100] },
+    reward: { name: '算術賞金', desc: '每題答對基礎金幣', unit: '+', vals: [0, 2, 4, 6] },
+    life:   { name: '堅固水晶', desc: '水晶生命', unit: '+', vals: [0, 3, 6, 10] },
+    charge: { name: '神速充能', desc: '大招少集幾格', unit: '-', vals: [0, 1, 2, 3] }
+  };
+  TD.TALENTS = TAL;
+  function load(k, def) { try { return JSON.parse(TD.store.get(k)) || def; } catch (e) { return def; } }
+  TD.starsOf = function () { var a = load('td_stars', []); return TD.LEVELS.map(function (_, i) { return a[i] || 0; }); };
+  TD.saveStars = function (i, n) {
+    var a = TD.starsOf();
+    if (n > a[i]) { a[i] = n; TD.store.set('td_stars', JSON.stringify(a)); }
+  };
+  TD.unlocked = function (i) { return i === 0 || TD.starsOf()[i - 1] >= 1; };
+  TD.talentLevel = function (k) { return load('td_talents', {})[k] || 0; };
+  TD.talentBonus = function (k) { return TAL[k].vals[TD.talentLevel(k)]; };
+  TD.starsFree = function () {
+    var total = TD.starsOf().reduce(function (a, b) { return a + b; }, 0), t = load('td_talents', {});
+    return total - Object.keys(TAL).reduce(function (a, k) { return a + (t[k] || 0); }, 0);
+  };
+  TD.buyTalent = function (k) {
+    var t = load('td_talents', {});
+    if ((t[k] || 0) >= 3 || TD.starsFree() < 1) return false;
+    t[k] = (t[k] || 0) + 1; TD.store.set('td_talents', JSON.stringify(t));
+    return true;
+  };
+  TD.resetTalents = function () { TD.store.set('td_talents', '{}'); };
 
   TD.store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },

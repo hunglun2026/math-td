@@ -12,6 +12,7 @@
   var lockUntil = 0, shownAt = 0, answered = false, timer = 0;
   var weakPending = false, weakWait = 0;
   var STARTERS = [[3, 4], [2, 6], [5, 3]];
+  var HARD = ['7×7', '8×8', '6×8', '7×9', '6×7', '8×9'];   // 最後一關的易混題，抽中機率加重
 
   for (var a = 2; a <= 9; a++) {
     for (var b = a; b <= 9; b++) {
@@ -34,11 +35,19 @@
   /* ---- 出題 ---- */
   function weightOf(f) {
     var m = mastery[f.key] || { ok: 0, bad: 0 };
-    return Math.max(0.3, 1 + 2 * m.bad - 0.3 * m.ok);
+    var w = Math.max(0.3, 1 + 2 * m.bad - 0.3 * m.ok);
+    return TD.CFG.tables && TD.CFG.tables.length > 6 && HARD.indexOf(f.key) >= 0 ? w * 1.8 : w;
+  }
+  function allowed() {          // 本關的題庫：a 或 b 在本關乘法表內；最後一關額外加重平方數與易混題
+    var t = TD.CFG.tables;
+    var list = t ? facts.filter(function (f) { return t.indexOf(f.a) >= 0 || t.indexOf(f.b) >= 0; }) : facts;
+    return list.length ? list : facts;
   }
   function pickByLevel(lv) {
-    var pool = facts.filter(function (f) { return f.lv === lv && recent.indexOf(f.key) < 0; });
-    if (!pool.length) pool = facts.filter(function (f) { return f.lv === lv; });
+    var base = allowed(), pool = base.filter(function (f) { return f.lv === lv && recent.indexOf(f.key) < 0; });
+    if (!pool.length) pool = base.filter(function (f) { return f.lv === lv; });
+    if (!pool.length) pool = base.filter(function (f) { return recent.indexOf(f.key) < 0; });
+    if (!pool.length) pool = base;
     var sum = 0, i;
     for (i = 0; i < pool.length; i++) sum += weightOf(pool[i]);
     var r = Math.random() * sum;
@@ -70,9 +79,10 @@
   function make() {
     var f;
     if (Q._made < STARTERS.length) {     // 前三題固定從簡單題開始，讓新手先建立信心
-      var s = STARTERS[Q._made];
+      var s = STARTERS[Q._made], sf = byKey[Math.min(s[0], s[1]) + '×' + Math.max(s[0], s[1])];
       Q._made++;
-      return build(byKey[Math.min(s[0], s[1]) + '×' + Math.max(s[0], s[1])]);
+      if (allowed().indexOf(sf) < 0) { f = pickByLevel(1); recent.push(f.key); return build(f); }
+      return build(sf);
     }
     for (var i = 0; i < revenge.length; i++) {
       if (asked + queue.length >= revenge[i].due) {

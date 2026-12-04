@@ -153,3 +153,58 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 .howNav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-height:620px){#stem{font-size:36px}.opt{font-size:28px}#stemBox{height:64px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+
+/* ---- 大招與波次預告 ---- */
+#skillBox{display:flex;align-items:center;gap:6px}
+#gems{display:flex;gap:3px}
+#gems i{width:9px;height:14px;border-radius:5px 5px 7px 7px;background:#d9d3f0;border:1.5px solid #fff;box-shadow:0 1px 0 #8c7ad188;transform:skewX(-8deg)}
+#gems i.on{background:linear-gradient(#fff6b0,#ffc83d);box-shadow:0 0 6px #ffc83daa}
+.sk{height:32px;padding:0 10px;border:0;border-radius:16px;font-family:inherit;font-weight:900;font-size:13px;color:#fff;background:#b9b3d6;border-bottom:3px solid #8f88b8;touch-action:manipulation;opacity:.7}
+.sk.ready{opacity:1;background:linear-gradient(#8fd0ff,#4c9bff);border-bottom-color:#2f6fd0;animation:hintpulse .8s ease-in-out infinite}
+#btnRain.ready{background:linear-gradient(#ffd96b,#ffa800);border-bottom-color:#b87a00}
+#preview{position:absolute;right:8px;top:48px;display:flex;gap:4px;align-items:center;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s}
+#preview.on{opacity:1}
+#preview b{font-size:12px;color:#fff;text-shadow:0 1px 0 #6a5cc9;margin-right:2px}
+#preview span{padding:2px 8px;border-radius:10px;background:#fff;border:2px solid #cdbbff;font-size:12px;font-weight:900;color:#4a3a99}
+#preview span.boss{background:#ffe0e6;border-color:#ff8aa0;color:#c8283f}
+
+/* ---- 選關與天賦 ---- */
+.sheet.lvSheet{max-width:420px;max-height:92dvh;display:flex;flex-direction:column;gap:10px}
+.lvHead{display:flex;align-items:center;gap:8px}
+.lvHead .go{width:78px;flex:none}
+.lvTitle{flex:1;font-size:22px;font-weight:900;text-align:center;color:var(--ink)}
+.lvStars{font-weight:900;font-size:16px;color:#c47a00;min-width:56px;text-align:right}
+.lvList{display:flex;flex-direction:column;gap:10px;overflow:auto;padding:2px}
+.lvcard{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:20px;border:3px solid #fff;color:#fff;text-align:left;cursor:pointer;touch-action:manipulation;font-family:inherit;box-shadow:0 5px 0 #0003,0 10px 18px #2c2a5533;position:relative;overflow:hidden;background-size:cover;background-position:center}
+.lvcard .no{width:42px;height:42px;border-radius:50%;background:#fff;color:var(--ink);font-weight:900;font-size:22px;display:flex;align-items:center;justify-content:center;flex:none}
+.lvcard .nm{font-size:20px;font-weight:900;text-shadow:0 2px 0 #0006}
+.lvcard .sb{font-size:13px;font-weight:700;text-shadow:0 1px 0 #0006}
+.lvcard .st{margin-left:auto;font-size:22px;letter-spacing:2px;text-shadow:0 2px 0 #0005}
+.lvcard .st .off{opacity:.3;filter:grayscale(1)}
+.lvcard.lock{filter:grayscale(.85) brightness(.8);cursor:default}
+.lvcard.lock .st{font-size:14px}
+.talSub{text-align:center;font-weight:900;color:#c47a00;margin-bottom:6px}
+.talRow{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid #e6dcff}
+.talRow .tx{flex:1}
+.talRow .tn{font-weight:900;font-size:16px}
+.talRow .td{font-size:12px;color:#6b5fa8}
+.talRow .pp{display:flex;gap:3px;margin-top:2px}
+.talRow .pp i{width:16px;height:8px;border-radius:4px;background:#e0d8f6}
+.talRow .pp i.on{background:linear-gradient(#ffe27a,#ffb800)}
+.talRow button{height:38px;padding:0 14px;border:0;border-radius:19px;font-family:inherit;font-weight:900;color:#fff;background:linear-gradient(#ffd96b,#ffa800);border-bottom:4px solid #b87a00;touch-action:manipulation}
+.talRow button:disabled{filter:grayscale(1);opacity:.5}
+#btnNextLv{margin-bottom:10px}
+#coinHint{display:none}
+.sk{white-space:nowrap;font-size:12px;padding:0 9px;height:30px}
+#gems i{width:8px;height:13px}
+
+.lvcard{flex:none;min-height:60px}
+.lvcard .tx{flex:1;min-width:0}
+.lvcard .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:19px}
+.lvcard .sb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.lvcard .st{margin-left:0;white-space:nowrap;flex:none;font-size:20px;letter-spacing:0}
+.lvcard.lock .st{font-size:12px}
+.lvcard .spr{flex:none}
+.lvcard .st{font-size:15px}
+.lvcard .no{width:36px;height:36px;font-size:19px}
+.lvcard{gap:9px}

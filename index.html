@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div id="app">
@@ -20,6 +20,7 @@
       <button class="chip" id="btnSound" aria-label="音效">🔊</button>
     </div>
     <div id="comboBar"><i id="comboFill"></i><span id="comboText"></span></div>
+    <div id="preview"></div>
     <div id="hint"></div>
     <div id="banner"></div>
     <div id="edge"></div>
@@ -29,6 +30,11 @@
     <div id="coinRow">
       <div class="chip" id="chipCoin"><span class="coinDot"></span><b id="hudCoin">0</b></div>
       <span id="coinHint"></span>
+      <div id="skillBox">
+        <div id="gems"></div>
+        <button class="sk" id="btnStorm" disabled>雷冰風暴</button>
+        <button class="sk" id="btnRain" disabled>金幣雨</button>
+      </div>
     </div>
     <div id="stemBox">
       <span id="tag">能量校準</span>
@@ -69,31 +75,48 @@
       </div>
     </div>
   </div>
+  <div class="screen" id="scrLevels">
+    <div class="sheet lvSheet">
+      <div class="lvHead"><button class="go alt sm" id="btnLvBack">返回</button><div class="lvTitle">選擇關卡</div><div class="lvStars" id="lvStars"></div></div>
+      <div class="lvList" id="lvList"></div>
+      <button class="go sm" id="btnTal">天賦　<span id="talFree"></span></button>
+    </div>
+  </div>
+  <div class="screen" id="scrTal">
+    <div class="sheet">
+      <button class="x" id="btnTalClose" aria-label="關閉">✕</button>
+      <div class="howTitle">永久天賦</div>
+      <div class="talSub" id="talSub"></div>
+      <div class="talList" id="talList"></div>
+      <button class="go alt sm" id="btnTalReset">重置天賦</button>
+    </div>
+  </div>
   <div class="screen" id="scrEnd">
     <div class="card">
       <div class="logo" id="endTitle">過關</div>
       <div class="stars" id="endStars"></div>
       <div class="stats" id="endStats"></div>
       <div class="weak" id="endWeak"></div>
-      <button class="go" id="btnAgain">再玩一次</button>
-      <button class="go alt" id="btnHome">回首頁</button>
+      <button class="go" id="btnNextLv">下一關</button>
+      <button class="go alt" id="btnAgain">再玩一次</button>
+      <button class="go alt" id="btnHome">選關</button>
     </div>
   </div>
   <div class="screen" id="scrPause"><div class="card small"><div class="logo">暫停中</div><button class="go" id="btnResume">繼續</button></div></div>
 </div>
 
 <script src="lib/phaser.min.js?v=3.90.0"></script>
-<script src="assets/atlas.js?v=5"></script>
-<script src="assets/map.js?v=5"></script>
-<script src="src/config.js?v=7"></script>
-<script src="src/audio.js?v=7"></script>
-<script src="src/game.js?v=7"></script>
-<script src="src/quiz.js?v=7"></script>
-<script src="src/fx.js?v=7"></script>
-<script src="src/ambient.js?v=7"></script>
-<script src="src/towers.js?v=7"></script>
-<script src="src/battle.js?v=7"></script>
-<script src="src/ui.js?v=7"></script>
-<script src="src/main.js?v=7"></script>
+<script src="assets/atlas.js?v=6"></script>
+<script src="assets/maps.js?v=7"></script>
+<script src="src/config.js?v=9"></script>
+<script src="src/audio.js?v=9"></script>
+<script src="src/game.js?v=9"></script>
+<script src="src/quiz.js?v=9"></script>
+<script src="src/fx.js?v=9"></script>
+<script src="src/ambient.js?v=9"></script>
+<script src="src/towers.js?v=9"></script>
+<script src="src/battle.js?v=9"></script>
+<script src="src/ui.js?v=10"></script>
+<script src="src/main.js?v=9"></script>
 </body>
 </html>

@@ -2,23 +2,33 @@
  * 氣球沿路徑進度 s 移動（無物理引擎）；多層氣球用「剝皮換色」，一顆只有一個圖。 */
 (function () {
   var TD = window.TD = window.TD || {};
-  var C = TD.CFG, M = TD.MAP;
-  var PATH = M.path, N = PATH.length, CUM = [0], i;
-  for (i = 1; i < N; i++) CUM[i] = CUM[i - 1] + Math.hypot(PATH[i][0] - PATH[i - 1][0], PATH[i][1] - PATH[i - 1][1]);
-  var TOTAL = CUM[N - 1];
+  var C = TD.CFG, M, i;
+  var PATH, N, CUM, TOTAL, FLY;
+  function setMap(m) {                  // 換關時重算路徑長度與飛行怪的直線航道
+    M = TD.MAP = m; PATH = m.path; N = PATH.length; CUM = [0];
+    for (var k = 1; k < N; k++) CUM[k] = CUM[k - 1] + Math.hypot(PATH[k][0] - PATH[k - 1][0], PATH[k][1] - PATH[k - 1][1]);
+    TOTAL = CUM[N - 1];
+    var a = PATH[0], z = PATH[N - 1];
+    FLY = { x0: a[0], y0: a[1], x1: z[0], y1: z[1], len: Math.hypot(z[0] - a[0], z[1] - a[1]) };
+  }
+  setMap(TD.MAPS[0]);
+  /* 特殊敵人用的圖（圖集裡有才用，沒有就退回氣球加著色）：h 顯示高度 px */
+  var ART = { slime: ['slime', 58], mini: ['slime_mini', 36], dash: ['sandworm', 64], fly: ['flyer', 70], ghost: ['yeti', 64], healer: ['priest', 66], lucky: ['goblin', 68] };
+  var BALLOON_H = 0;
 
   class Battle extends Phaser.Scene {
     constructor() { super('battle'); }
 
     preload() {
-      this.load.image('mapimg', 'assets/map.webp?v=' + TD.ASSET_V);
+      for (var k = 0; k < TD.MAPS.length; k++) this.load.image('map' + k, 'assets/map' + k + '.webp?v=' + TD.ASSET_V);
       this.load.image('atlasimg', 'assets/atlas.webp?v=' + TD.ASSET_V);
     }
 
     create() {
       var self = this;
       this.textures.addAtlas('a', this.textures.get('atlasimg').getSourceImage(), TD.ATLAS);
-      this.add.image(270, 360, 'mapimg').setDisplaySize(C.W, C.H).setDepth(0);
+      this.mapImg = this.add.image(270, 360, 'map0').setDisplaySize(C.W, C.H).setDepth(0);
+      BALLOON_H = this.textures.getFrame('a', 'balloon').height * 0.5;
       this.ambient = new TD.Ambient(this);
       this.towers = new TD.Towers(this);
       this.parts = new TD.Particles(this, 64, 50);
@@ -44,6 +54,11 @@
       this.bolts = [];
       for (i = 0; i < 8; i++) this.bolts.push({ n: 0, x: new Float32Array(16), y: new Float32Array(16), life: 0, col: 0xffe84d });
       this.boltI = 0; this._chain = [];
+      this.hpGfx = this.add.graphics().setDepth(44);
+      this.focus = null;
+      this.input.on('pointerdown', function (ptr) { self.tapFocus(ptr.x, ptr.y); });
+      TD.on('skill', function (kind) { self.onSkill(kind); });
+      TD.on('storm', function () { self.storm(); });
       this.add.image(270, 360, 'a', 'vignette').setDisplaySize(C.W, C.H).setDepth(58).setAlpha(0.5);
 
       this.input.addPointer(2);
@@ -64,7 +79,16 @@
     }
 
     /* ---- 開局／重來 ---- */
-    startRun() {
+    startRun(lv) {
+      lv = lv || 0;
+      var mi = TD.level.map === undefined ? lv : TD.level.map;
+      if (!TD.MAPS[mi]) mi = mi % 4;              // 新地圖還沒做好時，先用前四張頂著
+      setMap(TD.MAPS[mi]);
+      this.mapImg.setTexture('map' + mi);
+      this.towers.setMap(M);
+      this.ambient.setTheme(TD.level.ambient);
+      this.cameras.main.setBackgroundColor(TD.level.bg);
+      this.focus = null; this.freezeAt = 0; this.summoned = false;
       this.balloons.forEach(function (b) { b.active = false; b.slowOn = false; b.img.setVisible(false); b.shadow.setVisible(false); });
       this.bolts.forEach(function (b) { b.life = 0; });
       this.crowns.forEach(function (c) { c.used = false; c.img.setVisible(false); });
@@ -83,7 +107,7 @@
     startWave(n) {
       var W = C.waves[n], list = [], t = 0;
       W.groups.forEach(function (g) {
-        for (var k = 0; k < g.count; k++) { list.push({ t: t, type: 'n', layer: g.layer }); t += g.gap; }
+        for (var k = 0; k < g.count; k++) { list.push({ t: t, type: g.type || 'n', layer: g.layer }); t += g.gap; }
         t += 1200;
       });
       if (W.lucky) list.push({ t: 3000, type: 'lucky', layer: 2 });
@@ -93,7 +117,17 @@
       this.lastT = list[list.length - 1].t;
       TD.state.wave = n + 1;
       this.ambient.setWave(n + 1);
-      TD.emit('wave', { n: n + 1, total: C.waves.length, boss: !!W.boss });
+      TD.emit('wave', { n: n + 1, total: C.waves.length, boss: !!W.boss, types: this.waveTypes(W) });
+      var nx = C.waves[n + 1];
+      TD.emit('preview', nx ? { n: n + 2, boss: !!nx.boss, types: this.waveTypes(nx) } : null);
+    }
+
+    waveTypes(W) {                       // 這一波有哪些特殊敵人（給預告氣泡與第一次登場提示用）
+      var out = [];
+      W.groups.forEach(function (g) { if (g.type && g.type !== 'n' && out.indexOf(g.type) < 0) out.push(g.type); });
+      if (W.lucky) out.push('lucky');
+      if (W.boss) out.push('boss');
+      return out;
     }
 
     waves(dt) {
@@ -121,56 +155,121 @@
     }
 
     /* ---- 氣球 ---- */
-    spawn(type, layer) {
+    artOf(type) {                       // 該型別的圖集圖與目標高度；圖集沒有就回 null（退回氣球加著色）
+      var d = ART[type];
+      return d && this.textures.getFrame('a', d[0]) ? d : null;
+    }
+    spawn(type, layer, s0) {
       var b = null, k;
       for (k = 0; k < this.balloons.length; k++) if (!this.balloons[k].active) { b = this.balloons[k]; break; }
       if (!b) return false;         // 池子滿了：回傳 false，讓出怪稍後再試，不能憑空少一顆
-      b.active = true; b.gen++; b.type = type; b.s = 0; b.idx = 0; b.pend = 0; b.sq = 0; b.stunUntil = 0;
-      b.slowOn = false; b.slowUntil = 0; b.slowMul = 1;
+      b.active = true; b.gen++; b.type = type; b.s = s0 || 0; b.idx = 0; b.pend = 0; b.sq = 0; b.stunUntil = 0;
+      b.slowOn = false; b.slowUntil = 0; b.slowMul = 1; b.untarget = false; b.nextHeal = this.gt + 2500; b.art = false;
+      b.img.clearTint().setAlpha(1).setOrigin(0.5, 0.6);
       if (type === 'boss') {
-        b.layers = 1; b.hp = b.maxHp = C.boss.hp; b.base = 0.64; b.shieldOn = true; b.reopenAt = 0;
-        b.img.setFrame('boss').clearTint().setOrigin(0.5, 0.5);
-        this.boss = b;
+        var bf = C.boss.frame && this.textures.getFrame('a', C.boss.frame) ? C.boss.frame : 'boss';
+        var fh = this.textures.getFrame('a', bf).height;
+        b.layers = 1; b.hp = b.maxHp = C.boss.hp; b.shieldOn = true; b.reopenAt = 0;
+        b.base = this.textures.getFrame('a', 'boss').height * 0.64 / fh;
+        b.img.setFrame(bf).setOrigin(0.5, 0.5);
+        this.boss = b; this.freezeAt = this.gt + 7000; this.summoned = false;
         TD.quiz.requestWeak();
-        TD.audio.shield();
+        TD.audio.shield(); TD.audio.bossIn(); TD.audio.bossMusic(true);
         this.cameras.main.shake(300, 0.006);
         TD.emit('boss');
-      } else if (type === 'lucky') {
-        b.layers = 2; b.base = 0.64;
-        b.img.setFrame('balloon').setTint(0xffc83d).setOrigin(0.5, 0.6);
       } else {
-        b.layers = layer; b.base = 0.5;
-        b.img.setFrame('balloon').setTint(C.layerTint[layer]).setOrigin(0.5, 0.6);
+        var art = this.artOf(type);
+        b.layers = type === 'mini' ? 1 : layer;
+        if (type === 'lucky') b.layers = 2;
+        b.maxL = b.layers;
+        if (art) {
+          b.art = true;
+          b.base = art[1] / this.textures.getFrame('a', art[0]).height;
+          b.img.setFrame(art[0]);
+        } else {                   // 沒圖：用氣球加著色頂著，玩法照樣能測
+          b.base = type === 'lucky' ? 0.64 : (type === 'mini' ? 0.36 : 0.5);
+          b.img.setFrame('balloon').setTint(type === 'lucky' ? 0xffc83d : C.layerTint[b.layers]);
+          if (type === 'slime' || type === 'mini') b.img.setTint(0x7be07b);
+          if (type === 'healer') b.img.setTint(0x6bff9a);
+          if (type === 'fly') b.base = 0.58;
+        }
       }
-      b.img.setPosition(PATH[0][0], PATH[0][1]).setScale(b.base).setAlpha(1).setVisible(true).setActive(true);
-      var ss = type === 'boss' ? 0.62 : 0.26 * (b.base / 0.5);
+      var p0 = type === 'fly' ? [FLY.x0, FLY.y0] : [PATH[0][0], PATH[0][1]];
+      b.img.setPosition(p0[0], p0[1]).setScale(b.base).setVisible(true).setActive(true);
+      var ss = type === 'boss' ? 0.62 : 0.26 * (b.base * b.img.height / BALLOON_H);
       b.shadow.setScale(ss, ss * 0.6).setVisible(true);
       return true;
     }
 
+    speedOf(b, time) {
+      var t = b.type;
+      if (t === 'boss') return time < b.stunUntil ? 0 : C.boss.speed;
+      if (t === 'lucky') return C.lucky.speed;
+      var sp = C.layerSpeed[Math.max(1, b.layers)];
+      if (t === 'dash') {                // 每 4 秒暴衝 0.9 秒
+        var ph = (time + b.phase * 640) % 4000;
+        if (ph < 900) { sp *= 2.3; if (Math.random() < 0.25) this.parts.burst(b.img.x, b.img.y + 14, 1, 0xf0d9a0, 50, 'dot'); }
+        else sp *= 0.85;
+      } else if (t === 'healer') sp *= 0.6;
+      else if (t === 'fly') sp *= 0.85;
+      else if (t === 'mini') sp *= 1.15;
+      return sp;
+    }
+
+    healTick(b, time) {                  // 祭司：每 2.5 秒讓周圍 110px 的氣球補回 1 層（補不超過原本層數）
+      if (time < b.nextHeal) return;
+      b.nextHeal = time + 2500;
+      var any = false, r2 = 110 * 110;
+      for (var k = 0; k < this.balloons.length; k++) {
+        var o = this.balloons[k];
+        if (!o.active || o === b || o.type === 'boss' || o.layers >= o.maxL) continue;
+        var dx = o.img.x - b.img.x, dy = o.img.y - b.img.y;
+        if (dx * dx + dy * dy <= r2) {
+          o.layers++; any = true; this.retint(o);
+          this.parts.burst(o.img.x, o.img.y - 8, 3, 0x7dffa6, 70, 'star');
+        }
+      }
+      if (any) this.parts.burst(b.img.x, b.img.y - 20, 6, 0x7dffa6, 110, 'dot');
+    }
+
     moveBalloons(time, dt) {
-      var d = dt * 0.001;
+      var d = dt * 0.001, gfx = this.hpGfx.clear();
       for (var k = 0; k < this.balloons.length; k++) {
         var b = this.balloons[k];
         if (!b.active) continue;
-        var sp = b.type === 'boss' ? C.boss.speed : (b.type === 'lucky' ? C.lucky.speed : C.layerSpeed[b.layers]);
-        if (b.type === 'boss' && time < b.stunUntil) sp = 0;
+        var sp = this.speedOf(b, time), fly = b.type === 'fly';
         if (b.slowOn) {
           if (time >= b.slowUntil) { b.slowOn = false; this.retint(b); } else sp *= b.slowMul;
         }
         b.s += sp * d;
-        if (b.s >= TOTAL) { this.leak(b); continue; }
-        while (b.idx < N - 2 && CUM[b.idx + 1] < b.s) b.idx++;
-        var t = (b.s - CUM[b.idx]) / (CUM[b.idx + 1] - CUM[b.idx]);
-        var x = PATH[b.idx][0] + (PATH[b.idx + 1][0] - PATH[b.idx][0]) * t;
-        var y = PATH[b.idx][1] + (PATH[b.idx + 1][1] - PATH[b.idx][1]) * t;
+        var x, y;
+        if (fly) {
+          if (b.s >= FLY.len) { this.leak(b); continue; }
+          var f = b.s / FLY.len;
+          x = FLY.x0 + (FLY.x1 - FLY.x0) * f; y = FLY.y0 + (FLY.y1 - FLY.y0) * f + Math.sin(time * 0.004 + b.phase) * 6;
+        } else {
+          if (b.s >= TOTAL) { this.leak(b); continue; }
+          while (b.idx < N - 2 && CUM[b.idx + 1] < b.s) b.idx++;
+          var t = (b.s - CUM[b.idx]) / (CUM[b.idx + 1] - CUM[b.idx]);
+          x = PATH[b.idx][0] + (PATH[b.idx + 1][0] - PATH[b.idx][0]) * t;
+          y = PATH[b.idx][1] + (PATH[b.idx + 1][1] - PATH[b.idx][1]) * t;
+        }
+        if (b.type === 'ghost') {          // 幽靈：走過一半才現形；被冰霜減速的也看得到
+          var hid = b.s < TOTAL * 0.5 && !b.slowOn;
+          if (hid !== b.untarget) { b.untarget = hid; b.img.setAlpha(hid ? 0.38 : 1); if (!hid) this.parts.burst(x, y - 10, 8, 0xd8f0ff, 120, 'star'); }
+        }
+        if (b.type === 'healer') this.healTick(b, time);
         var img = b.img;
         img.setPosition(x, y);
-        img.rotation = Math.sin(time * 0.005 + b.phase) * (b.type === 'boss' ? 0.04 : 0.09);
+        img.rotation = b.art ? Math.sin(time * 0.008 + b.phase) * 0.1 : Math.sin(time * 0.005 + b.phase) * (b.type === 'boss' ? 0.04 : 0.09);
         if (b.sq > 0) b.sq = Math.max(0, b.sq - dt * 0.006);
-        img.setScale(b.base * (1 + b.sq * 0.28), b.base * (1 - b.sq * 0.2));
-        b.shadow.setPosition(x + 6, y + (b.type === 'boss' ? 44 : 26));
+        var bob = b.art ? 1 + Math.sin(time * 0.012 + b.phase) * 0.05 : 1;       // 靜態圖用擠壓拉伸做出走動感
+        img.setScale(b.base * (1 + b.sq * 0.28) / bob, b.base * (1 - b.sq * 0.2) * bob);
+        b.shadow.setPosition(x + 6, y + (b.type === 'boss' ? 44 : (fly ? 54 : 26)));
         if (b.crown) b.crown.img.setPosition(x, y - 46 * b.base / 0.5);
+        if (b.art && b.layers > 1 && b.type !== 'boss') {          // 有圖的敵人用小圓點顯示剩幾層
+          for (var q = 0; q < b.layers; q++) gfx.fillStyle(C.layerTint[Math.min(6, q + 1)], 1).fillCircle(x + (q - (b.layers - 1) / 2) * 9, y - img.displayHeight * 0.62, 3.6);
+        }
       }
     }
 
@@ -187,7 +286,7 @@
         var tint = b.type === 'lucky' ? 0xffd23f : C.layerTint[b.layers];
         b.layers--;
         this.parts.burst(b.img.x, b.img.y - 6, 6, tint, 130, k === 0 ? 'dot' : 'star');
-        TD.audio.pop();
+        TD.audio.pop(b.layers);
         TD.addCoins(C.popCoin);
         if (b.layers <= 0) { this.kill(b); return; }
         this.retint(b);
@@ -197,7 +296,8 @@
     /* ---- 特殊攻擊：減速、濺射、連鎖 ---- */
     retint(b) {
       if (b.type === 'boss') return;
-      var c = b.type === 'lucky' ? 0xffc83d : C.layerTint[b.layers];
+      if (b.art && !b.slowOn) { b.img.clearTint(); return; }
+      var c = b.art ? 0xffffff : (b.type === 'lucky' ? 0xffc83d : (b.type === 'slime' || b.type === 'mini' ? 0x7be07b : (b.type === 'healer' ? 0x6bff9a : C.layerTint[b.layers])));
       if (b.slowOn) {                       // 被減速時整顆偏冰藍
         var r = ((c >> 16) & 255) * 0.45 + 0x8f * 0.55, g = ((c >> 8) & 255) * 0.45 + 0xd8 * 0.55, bl = (c & 255) * 0.45 + 0xff * 0.55;
         c = (r << 16) | (g << 8) | bl;
@@ -271,11 +371,17 @@
     kill(b) {
       if (b.type === 'lucky') {
         TD.addCoins(C.lucky.bonus);
-        this.parts.burst(b.img.x, b.img.y, 16, 0xffd23f, 200, 'star');
+        this.parts.burst(b.img.x, b.img.y, 22, 0xffd23f, 220, 'star');
         this.floats.spawn(b.img.x, b.img.y - 20, '+' + C.lucky.bonus, '#ffe27a', 30);
         TD.audio.upgrade();
       }
+      var split = b.type === 'slime', s0 = b.s;
+      if (this.focus === b) this.focus = null;
       this.release(b);
+      if (split) {                       // 史萊姆分裂：原地冒出 2 隻小的，一前一後
+        this.spawn('mini', 1, s0 + 10); this.spawn('mini', 1, Math.max(0, s0 - 12));
+        this.parts.burst(b.img.x, b.img.y, 6, 0x9bf08a, 110, 'dot');
+      }
     }
     release(b) {
       b.active = false; b.img.setVisible(false); b.shadow.setVisible(false);
@@ -285,7 +391,9 @@
     leak(b) {
       var n = b.type === 'boss' ? TD.state.lives : b.layers;   // Boss 突破＝直接失敗
       if (b.type === 'boss') { this.boss = null; this.shield.setVisible(false); this.bossBar.clear(); }
+      if (this.focus === b) this.focus = null;
       this.release(b);
+      if (b.type === 'lucky') { this.floats.spawn(b.img.x, b.img.y - 20, '嘿嘿，溜掉啦', '#ffe27a', 24); return; }   // 黃金地精逃走不扣血
       TD.loseLife(n);
       TD.audio.alert();
       this.cameras.main.shake(140, 0.005);
@@ -307,6 +415,18 @@
     bossLogic(time) {
       var b = this.boss;
       if (!b || !b.active) return;
+      var sp = C.boss.special || '';
+      if (sp.indexOf('freeze') >= 0 && time >= this.freezeAt) {            // 冰龍：每 10 秒凍住一座塔 4 秒
+        this.freezeAt = time + 10000;
+        this.towers.freezeRandom(time, 4000);
+      }
+      if (sp.indexOf('summon') >= 0 && !this.summoned && b.hp <= b.maxHp * 0.5) {   // 魔王：半血召喚一排小兵
+        this.summoned = true;
+        for (var q = 0; q < 8; q++) this.spawn('n', 3, Math.max(0, b.s - 20 - q * 34));
+        this.floats.spawn(b.img.x, b.img.y - 70, '魔王召喚！', '#ffb0b0', 32);
+        this.cameras.main.shake(260, 0.009);
+        this.parts.burst(b.img.x, b.img.y, 24, 0xff7a3d, 240, 'star');
+      }
       if (!b.shieldOn && time >= b.reopenAt) {
         b.shieldOn = true; TD.quiz.requestWeak(); TD.audio.shield(); TD.emit('shieldback');
       }
@@ -321,9 +441,55 @@
       this.parts.burst(b.img.x, b.img.y, 20, 0xffffff, 220, 'dot');
       TD.addCoins(C.boss.coin);
       this.cameras.main.shake(380, 0.012);
-      TD.audio.boom();
+      TD.audio.bossDown(); TD.audio.bossMusic(false);
       this.boss = null; this.shield.setVisible(false); this.bossBar.clear();
       this.release(b);
+    }
+
+    /* ---- 點擊黃金地精：全部的塔優先打它 ---- */
+    tapFocus(px, py) {
+      var cr = this.game.canvas.getBoundingClientRect();
+      var wx = (px * 1) , wy = py;                   // Phaser 已換成遊戲座標
+      var best = null, bd = 46 * 46;
+      for (var k = 0; k < this.balloons.length; k++) {
+        var b = this.balloons[k];
+        if (!b.active || b.type !== 'lucky') continue;
+        var dx = b.img.x - wx, dy = b.img.y - wy, d2 = dx * dx + dy * dy;
+        if (d2 < bd) { bd = d2; best = b; }
+      }
+      if (best) {
+        this.focus = best;
+        this.floats.spawn(best.img.x, best.img.y - 44, '集火！', '#ffffff', 26);
+        this.parts.burst(best.img.x, best.img.y, 6, 0xffffff, 90, 'star');
+      }
+    }
+
+    /* ---- 大招 ---- */
+    storm() {                            // 全場落雷＋冰凍：每隻剝 3 層、減速 3 秒；Boss 受小傷
+      TD.audio.skillCast('thunder');
+      this.cameras.main.flash(220, 255, 255, 255);
+      this.cameras.main.shake(300, 0.01);
+      var list = this.balloons.filter(function (b) { return b.active; }), k, bo;
+      for (k = 0; k < list.length; k++) {
+        var b = list[k];
+        if (k < this.bolts.length) {
+          bo = this.bolts[this.boltI = (this.boltI + 1) % this.bolts.length];
+          bo.col = 0xfff08a; bo.life = 260; bo.n = 3;
+          bo.x[0] = b.img.x + (Math.random() - 0.5) * 40; bo.y[0] = -10;
+          bo.x[1] = b.img.x + (Math.random() - 0.5) * 18; bo.y[1] = b.img.y * 0.5;
+          bo.x[2] = b.img.x; bo.y[2] = b.img.y;
+        }
+        this.parts.burst(b.img.x, b.img.y, 6, 0xbfeaff, 120, 'star');
+        if (b.type === 'boss') { this.damage(b, C.boss.hp * 0.06); this.applySlow(b, 0.4, 2500); }
+        else { this.applySlow(b, 0.2, 3000); this.damage(b, 3); }
+      }
+      this.floats.spawn(C.W / 2, C.H / 2 - 40, '雷冰風暴！', '#fff6b0', 40);
+    }
+    onSkill(kind) {
+      if (kind !== 'rain') return;
+      TD.audio.skillCast('coin');
+      for (var k = 0; k < 14; k++) this.parts.burst(40 + Math.random() * 460, 60 + Math.random() * 300, 3, 0xffd23f, 150, 'star');
+      this.floats.spawn(C.W / 2, C.H / 2 - 40, '金幣雨 +80', '#ffe27a', 40);
     }
 
     /* ---- 作答回饋 ---- */
@@ -382,7 +548,7 @@
       var S = TD.state, urgent = S.lives <= Math.ceil(C.lives * 0.25);
       for (var k = 0; k < this.balloons.length && !urgent; k++) {
         var b = this.balloons[k];
-        if (b.active && b.type !== 'boss' && (TOTAL - b.s) / C.layerSpeed[b.layers || 1] < 3 && b.s > TOTAL * 0.6) urgent = true;
+        if (b.active && b.type !== 'boss' && b.type !== 'fly' && b.type !== 'lucky' && (TOTAL - b.s) / C.layerSpeed[Math.max(1, b.layers)] < 3 && b.s > TOTAL * 0.6) urgent = true;
       }
       if (urgent !== S.clutch) { S.clutch = urgent; TD.emit('clutch', urgent); }
     }
@@ -397,9 +563,10 @@
       this.over = true;
       var S = TD.state;
       S.running = false; S.won = won;
+      if (won) TD.saveStars(TD.levelIndex, TD.stars());
       TD.quiz.stop();
       TD.audio.music(false);
-      TD.audio[won ? 'win' : 'alert']();
+      TD.audio[won ? 'win' : 'lose']();
       TD.emit('end', { won: won });
     }
 

@@ -1,6 +1,7 @@
 /* 啟動：建立 Phaser、接上開始／重玩按鈕 */
 (function () {
   var TD = window.TD, C = TD.CFG;
+  TD.setLevel(0);
   TD.quiz.init();
   TD.reset();
   TD.ui.init();
@@ -20,14 +21,22 @@
   btn.disabled = true; btn.textContent = '載入中…';
   TD.on('ready', function () { btn.disabled = false; btn.textContent = '開始遊戲'; });
 
-  TD.start = function () {
-    TD.audio.music(true);
+  var direct = /[?&]level=(\d)/.exec(location.search);     // 測試用：?level=N 按開始就直接進該關
+  TD.start = function (lv) {
+    lv = lv || 0;
+    TD.setLevel(lv);
+    TD.audio.music(true, lv);
     TD.audio.unlock();
     TD.reset();
     TD.ui.beginRun();
     TD.quiz.start();
-    TD.game.scene.getScene('battle').startRun();
+    document.getElementById('scrLevels').classList.remove('show');
+    TD.game.scene.getScene('battle').startRun(lv);
   };
-  btn.addEventListener('pointerdown', function (e) { e.preventDefault(); if (!btn.disabled) TD.start(); });
-  again.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(); });
+  btn.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (btn.disabled) return;
+    if (direct) TD.start(+direct[1]); else TD.ui.showLevels();
+  });
+  again.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(TD.levelIndex); });
 })();

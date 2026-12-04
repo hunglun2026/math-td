@@ -1,6 +1,6 @@
 /* 全部數值集中在這裡，調平衡只改這個檔 */
 var TD = window.TD = window.TD || {};
-TD.ASSET_V = '5';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
+TD.ASSET_V = '6';   // 圖集、地圖、背景圖的版本號：換任何圖片都要改，否則 CDN 與瀏覽器會拿舊的（assets 設了一年快取）
 TD.SPEED = +((/[?&]speed=([\d.]+)/.exec(location.search) || [0, 1])[1]);   // 測試用：?speed=3 讓遊戲時間加速
 TD.CFG = {
   W: 540, H: 720,
@@ -49,21 +49,120 @@ TD.CFG = {
   popCoin: 1,                         // 每剝掉一層給的金幣
   reward: { base: 12, perCombo: 1, maxCombo: 4, wrongRatio: 0.5, bounty: 3 },
   comboIdleMs: 12000,                 // 超過這麼久沒答題，連擊開始衰減
-  boss: { hp: 150, speed: 30, shieldMul: 0.25, stun: 3000, openMs: 9000, coin: 120 },   // 突破終點＝失敗
-  lucky: { speed: 125, bonus: 60 },
+  lucky: { speed: 125, bonus: 80 },
   waveGap: 7000,                      // 最後一隻出發後，多久開始下一波
   firstWaveMs: 12000,                 // 沒蓋塔也最慢這時間開打第一波
-  // 每波：groups 依序出怪（layer 層數、count 數量、gap 間隔 ms）
-  waves: [
-    { groups: [{ layer: 1, count: 12, gap: 800 }] },
-    { groups: [{ layer: 1, count: 12, gap: 600 }, { layer: 2, count: 10, gap: 650 }] },
-    { groups: [{ layer: 2, count: 24, gap: 420 }] },
-    { groups: [{ layer: 2, count: 14, gap: 400 }, { layer: 3, count: 14, gap: 480 }], lucky: true },
-    { groups: [{ layer: 3, count: 22, gap: 380 }, { layer: 4, count: 10, gap: 440 }] },
-    { groups: [{ layer: 3, count: 18, gap: 340 }, { layer: 4, count: 16, gap: 380 }, { layer: 5, count: 6, gap: 500 }] },
-    { groups: [{ layer: 4, count: 18, gap: 340 }, { layer: 5, count: 12, gap: 380 }] },
-    { groups: [{ layer: 4, count: 12, gap: 420 }, { layer: 5, count: 8, gap: 500 }], boss: true }
-  ],
-  // 色調：到第幾波換什麼氛圍 [波, 顏色, alpha]
-  tone: [[1, 0xffffff, 0], [5, 0xffc27a, 0.2], [7, 0xb79cff, 0.26], [8, 0xff9bb0, 0.22]]
+  // 以下由 TD.setLevel() 依關卡填入：waves、tone、boss、startCoins、tables
+  waves: [], tone: [], boss: null, tables: null
+};
+
+/* 新敵人（type）：n 普通、slime 死後分裂 2 隻 mini、dash 週期暴衝、fly 直線飛向水晶、ghost 半途才顯形、healer 幫周圍補層、lucky 黃金地精
+ * 每波 groups 依序出怪：layer 層數、count 數量、gap 間隔 ms、type 預設 n */
+function G(layer, count, gap, type) { return { layer: layer, count: count, gap: gap, type: type || 'n' }; }
+var BOSS_BASE = { speed: 30, shieldMul: 0.25, stun: 3000, openMs: 9000, coin: 120 };
+function boss(o) { var b = {}, k; for (k in BOSS_BASE) b[k] = BOSS_BASE[k]; for (k in o) b[k] = o[k]; return b; }
+
+TD.LEVELS = [
+  { id: 'forest', ring: 0, name: '晨曦森林', sub: '2、3、5 的乘法', tables: [2, 3, 5], startCoins: 360, newTip: '氣球破掉會分裂成兩隻小的，用濺射塔最划算',
+    bg: 0xbfe8d6, ambient: 'forest',
+    boss: boss({ hp: 150, frame: 'boss', name: '森林巨木王' }),
+    tone: [[1, 0xffffff, 0], [5, 0xffc27a, 0.2], [7, 0xb79cff, 0.26], [8, 0xff9bb0, 0.22]],
+    waves: [
+      { groups: [G(1, 12, 800)] },
+      { groups: [G(1, 12, 600), G(2, 10, 650)] },
+      { groups: [G(2, 14, 420), G(2, 5, 900, 'slime')] },
+      { groups: [G(2, 14, 400), G(3, 14, 480)], lucky: true },
+      { groups: [G(3, 22, 380), G(4, 10, 440), G(2, 4, 1000, 'slime')] },
+      { groups: [G(3, 18, 340), G(4, 16, 380), G(5, 6, 500)] },
+      { groups: [G(4, 18, 340), G(5, 12, 380), G(2, 6, 900, 'slime')], lucky: true },
+      { groups: [G(4, 12, 420), G(5, 8, 500)], boss: true }
+    ] },
+  { id: 'desert', ring: 1, name: '黃金沙丘', sub: '4、6 的乘法', tables: [4, 6, 2, 3], startCoins: 320, newTip: '沙蟲會突然暴衝，別只在入口蓋塔',
+    bg: 0xf3d9a0, ambient: 'desert',
+    boss: boss({ hp: 185, frame: 'boss2', name: '黃金聖甲蟲' }),
+    tone: [[1, 0xffffff, 0], [5, 0xffd9a0, 0.2], [8, 0xffb27a, 0.24], [9, 0xff9bb0, 0.22]],
+    waves: [
+      { groups: [G(2, 14, 700)] },
+      { groups: [G(2, 12, 560), G(3, 8, 620, 'dash')] },
+      { groups: [G(3, 18, 420), G(2, 4, 900, 'slime')] },
+      { groups: [G(3, 12, 420, 'dash'), G(3, 14, 460)], lucky: true },
+      { groups: [G(3, 20, 380), G(4, 10, 440, 'dash')] },
+      { groups: [G(4, 18, 360), G(3, 8, 700, 'slime'), G(5, 4, 520)] },
+      { groups: [G(4, 14, 380, 'dash'), G(5, 10, 420)], lucky: true },
+      { groups: [G(4, 20, 340), G(5, 10, 400, 'dash')] },
+      { groups: [G(4, 12, 420), G(5, 8, 500)], boss: true }
+    ] },
+  { id: 'ice', ring: 2, name: '迷霧冰原', sub: '7、8、9 的乘法', tables: [7, 8, 9], startCoins: 340, newTip: '飛行氣球直線飛向水晶，幽靈要走到一半才現形',
+    bg: 0xdcecf7, ambient: 'ice',
+    boss: boss({ hp: 240, frame: 'boss3', name: '極光冰龍', special: 'freeze' }),
+    tone: [[1, 0xffffff, 0], [6, 0xd0e0ff, 0.2], [9, 0xb79cff, 0.26], [10, 0xff9bb0, 0.2]],
+    waves: [
+      { groups: [G(2, 14, 640)] },
+      { groups: [G(3, 8, 800, 'fly'), G(2, 10, 560)] },
+      { groups: [G(3, 18, 420), G(3, 6, 800, 'ghost')] },
+      { groups: [G(3, 10, 700, 'fly'), G(3, 14, 440)], lucky: true },
+      { groups: [G(3, 16, 400), G(4, 8, 700, 'ghost'), G(2, 4, 900, 'slime')] },
+      { groups: [G(4, 12, 640, 'fly'), G(4, 14, 400)] },
+      { groups: [G(4, 16, 380), G(4, 8, 640, 'ghost'), G(5, 4, 520)], lucky: true },
+      { groups: [G(4, 10, 600, 'fly'), G(5, 12, 420), G(4, 6, 700, 'ghost')] },
+      { groups: [G(5, 14, 380), G(4, 10, 560, 'fly')] },
+      { groups: [G(4, 12, 440), G(5, 8, 500)], boss: true }
+    ] },
+  { id: 'lava', ring: 3, name: '熔岩魔城', sub: '2～9 全部乘法', tables: [2, 3, 4, 5, 6, 7, 8, 9], startCoins: 360, newTip: '祭司會幫周圍氣球補層，先打掉它',
+    bg: 0x2a2233, ambient: 'lava',
+    boss: boss({ hp: 330, frame: 'boss4', name: '熔岩魔王', special: 'summon' }),
+    tone: [[1, 0xffffff, 0], [6, 0xffb27a, 0.2], [10, 0xff7a5a, 0.26], [12, 0xff5a6a, 0.28]],
+    waves: [
+      { groups: [G(2, 14, 620)] },
+      { groups: [G(3, 10, 520), G(3, 3, 1000, 'healer')] },
+      { groups: [G(3, 12, 480, 'dash'), G(2, 5, 800, 'slime')] },
+      { groups: [G(4, 14, 420), G(3, 8, 640, 'fly')], lucky: true },
+      { groups: [G(4, 16, 400), G(4, 5, 900, 'healer'), G(3, 6, 700, 'ghost')] },
+      { groups: [G(4, 16, 380, 'dash'), G(5, 8, 460)] },
+      { groups: [G(4, 14, 380), G(4, 6, 700, 'fly'), G(4, 5, 900, 'healer')], lucky: true },
+      { groups: [G(5, 14, 380), G(4, 6, 700, 'ghost'), G(3, 8, 640, 'slime')] },
+      { groups: [G(5, 14, 360, 'dash'), G(4, 8, 600, 'fly'), G(4, 5, 900, 'healer')] },
+      { groups: [G(5, 16, 340), G(5, 6, 800, 'healer'), G(4, 6, 700, 'ghost')] },
+      { groups: [G(5, 18, 340), G(4, 8, 560, 'fly'), G(4, 8, 560, 'dash')], lucky: true },
+      { groups: [G(5, 10, 420), G(5, 8, 500, 'dash')], boss: true }
+    ] }
+];
+
+/* 第 5 到 10 關：沿用前四關的地圖與敵人，換成全乘法表、更硬的波次與 Boss；9、10 關用新地圖（沒有新圖時退回舊圖） */
+function autoWaves(n, l0, kinds, bossLayer) {
+  var out = [], i;
+  for (i = 0; i < n; i++) {
+    var L = Math.min(5, l0 - 1 + Math.floor((i + 1) / 3)), gs = [G(L, 10 + Math.round(i * 1.3), Math.max(320, 540 - i * 16))];
+    if (i % 2 === 1) gs.push(G(Math.max(3, L - 1), 4 + Math.ceil(i / 2), 660, kinds[i % kinds.length]));
+    if (i === n - 1) { out.push({ groups: [G(bossLayer, 12, 420), G(5, 8, 460, kinds[0])], boss: true }); break; }
+    out.push({ groups: gs, lucky: i % 3 === 2 });
+  }
+  return out;
+}
+var ALL = [2, 3, 4, 5, 6, 7, 8, 9];
+TD.LEVELS.push(
+  { id: 'forest2', ring: 0, name: '月夜森林', sub: '全部乘法 挑戰', map: 0, tables: ALL, startCoins: 360, newTip: '夜裡的森林，敵人更硬了', bg: 0x2a3a5a, ambient: 'forest',
+    boss: boss({ hp: 240, frame: 'boss', name: '月夜樹王', special: 'summon' }), tone: [[1, 0x9fb0e0, 0.3], [8, 0x7f8fe0, 0.34]], waves: autoWaves(10, 3, ['slime', 'dash', 'healer'], 4) },
+  { id: 'desert2', ring: 1, name: '風暴沙丘', sub: '全部乘法 挑戰', map: 1, tables: ALL, startCoins: 380, newTip: '風沙裡的敵人又快又多', bg: 0xe7b66a, ambient: 'desert',
+    boss: boss({ hp: 270, frame: 'boss2', name: '風暴甲蟲', special: 'freeze' }), tone: [[1, 0xffc27a, 0.2], [9, 0xff8a5a, 0.28]], waves: autoWaves(11, 3, ['dash', 'fly', 'slime', 'ghost'], 4) },
+  { id: 'ice2', ring: 2, name: '極光冰原', sub: '全部乘法 挑戰', map: 2, tables: ALL, startCoins: 400, newTip: '極光之下，幽靈和飛行怪成群出現', bg: 0xbfd3ee, ambient: 'ice',
+    boss: boss({ hp: 290, frame: 'boss3', name: '極光冰龍王', special: 'freeze+summon' }), tone: [[1, 0xc0d0ff, 0.22], [10, 0xb79cff, 0.3]], waves: autoWaves(11, 3, ['fly', 'ghost', 'healer', 'slime'], 5) },
+  { id: 'lava2', ring: 3, name: '深淵熔岩', sub: '全部乘法 挑戰', map: 3, tables: ALL, startCoins: 420, newTip: '深淵裡的祭司成群，優先集火', bg: 0x2a1a2a, ambient: 'lava',
+    boss: boss({ hp: 300, frame: 'boss4', name: '深淵魔王', special: 'freeze+summon' }), tone: [[1, 0xffb27a, 0.22], [10, 0xff5a6a, 0.3]], waves: autoWaves(12, 4, ['healer', 'dash', 'fly', 'ghost', 'slime'], 5) },
+  { id: 'sky', ring: 2, name: '雲端天空城', sub: '全部乘法 高手', map: 4, tables: ALL, startCoins: 440, newTip: '天空城的敵人什麼都有', bg: 0xcfe8ff, ambient: 'ice',
+    boss: boss({ hp: 440, frame: 'boss3', name: '天空守衛', special: 'freeze+summon' }), tone: [[1, 0xffffff, 0], [10, 0xffd9a0, 0.22]], waves: autoWaves(12, 4, ['fly', 'healer', 'dash', 'ghost', 'slime'], 5) },
+  { id: 'temple', ring: 3, name: '水晶神殿', sub: '終極挑戰', map: 5, tables: ALL, startCoins: 480, newTip: '最後一關，全部本事都拿出來', bg: 0x3a2a5a, ambient: 'lava',
+    boss: boss({ hp: 460, frame: 'boss5', name: '黑暗水晶', special: 'freeze+summon' }), tone: [[1, 0xc9b5ff, 0.2], [12, 0xff7aa0, 0.3]], waves: autoWaves(14, 4, ['healer', 'fly', 'ghost', 'dash', 'slime'], 5) }
+);
+
+/* 切換關卡：把該關資料放進 TD.CFG，戰場、答題、介面都從 TD.CFG 讀 */
+TD.setLevel = function (i) {
+  var L = TD.LEVELS[i], C = TD.CFG;
+  TD.levelIndex = i; TD.level = L;
+  C.waves = L.waves; C.tone = L.tone; C.boss = L.boss; C.tables = L.tables;
+  C.startCoins = L.startCoins + TD.talentBonus('coin');
+  C.lives = 20 + TD.talentBonus('life');
+  C.reward.base = 12 + TD.talentBonus('reward');
+  C.firstWaveMs = 20000;          // 後面的關卡給多一點時間蓋第一批塔
+  return L;
 };

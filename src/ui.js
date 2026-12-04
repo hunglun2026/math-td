@@ -4,6 +4,12 @@
   var C = TD.CFG, U = TD.ui = {};
   function $(id) { return document.getElementById(id); }
   var el = {}, shown = {}, dirty = false, hintT = 0, lastPop = 0;
+  var NAMES = { slime: '分裂', dash: '暴衝', fly: '飛行', ghost: '幽靈', healer: '補血', lucky: '寶藏', boss: 'Boss' };
+  var TIPS = {
+    slime: '史萊姆被打爆會分裂成兩隻，濺射塔最划算', dash: '沙蟲會突然暴衝，別只守在入口',
+    fly: '飛行氣球不走路，直線飛向水晶', ghost: '幽靈走到一半才現形，冰霜塔能讓它提早現形',
+    healer: '祭司會幫周圍的氣球補層，先打掉它', lucky: '點一下黃金地精，所有塔都會集火它'
+  };
 
   function restart(node, cls, ms) {       // 重新觸發 CSS 動畫
     node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls);
@@ -23,12 +29,21 @@
       shown.coin = S.coins; el.coin.textContent = S.coins;
       var on = S.running && S.coins >= C.towers[0].cost;      // 夠蓋最便宜的塔（或升級）就提醒
       if (on !== shown.hintOn) { shown.hintOn = on; el.chint.classList.toggle('on', on); }
-      if (on) el.chint.textContent = '金幣夠了，可以蓋塔／升級';
+      if (on) el.chint.textContent = '可以蓋塔了';
     }
     if (S.lives !== shown.life) { shown.life = S.lives; el.life.textContent = S.lives; }
     if (S.wave !== shown.wave) {
       shown.wave = S.wave;
       el.wave.textContent = S.wave ? '第 ' + S.wave + ' / ' + C.waves.length + ' 波' : '準備中';
+    }
+    var need = TD.energyNeed(), en = Math.min(S.energy, need), ready = TD.skillReady();
+    if (en !== shown.en || need !== shown.need || ready !== shown.ready) {
+      if (ready && !shown.ready) TD.audio.skillReady();
+      shown.en = en; shown.need = need; shown.ready = ready;
+      if (el.gems.children.length !== need) { el.gems.textContent = ''; for (var g = 0; g < need; g++) el.gems.appendChild(mk('i')); }
+      for (var g2 = 0; g2 < need; g2++) el.gems.children[g2].className = g2 < en ? 'on' : '';
+      el.storm.disabled = el.rain.disabled = !ready;
+      el.storm.classList.toggle('ready', ready); el.rain.classList.toggle('ready', ready);
     }
     if (S.combo !== shown.combo) {
       shown.combo = S.combo;
@@ -93,10 +108,16 @@
     } },
     { t: 'Boss 與弱點題', body: function (b) {
       var r = mockRow(); r.appendChild(sprite('boss', 84)); r.appendChild(sprite('shield', 72)); b.appendChild(r);
-      b.appendChild(mk('p', '', '第 8 波有 Boss，它的護盾會擋掉大部分攻擊。'));
+      b.appendChild(mk('p', '', '每一關的最後一波有 Boss，它的護盾會擋掉大部分攻擊。'));
       var m = mockRow(); m.appendChild(mk('div', 'mq gold', '6 × 9 = ?')); b.appendChild(m);
       b.appendChild(mk('p', '', '看到「金色題目」就是弱點題，答對才能破盾，趁機全力輸出！'));
       b.appendChild(mk('p', '', 'Boss 衝過終點，這一關就失敗了，加油！'));
+    } },
+    { t: '大招、賣塔與寶藏', body: function (b) {
+      b.appendChild(mk('p', '', '答對題目會集氣，集滿就能放大招：「雷冰風暴」打全場，或「金幣雨」直接拿 80 金幣。答錯只扣 2 格。'));
+      var r = mockRow(); r.appendChild(sprite('goblin', 64)); r.appendChild(mk('span', '', '黃金地精：點它，所有塔集火！')); b.appendChild(r);
+      b.appendChild(mk('p', '', '點已蓋好的塔，可以升級，也可以賣出拿回 8 成金幣，賣出要按兩次確認。'));
+      b.appendChild(mk('p', '', '過關的星星可以換永久天賦，在選關畫面點「天賦」。'));
     } }
   ];
   var howPage = 0, howFromGame = false, howWasPaused = false;
@@ -133,8 +154,51 @@
     }
   }
   function updateBest() {
-    var best = +(TD.store.get('td_best') || 0);
-    $('bestLine').textContent = best ? '最佳成績　' + '⭐'.repeat(best) : '';
+    var total = TD.starsOf().reduce(function (a, b) { return a + b; }, 0);
+    $('bestLine').textContent = total ? '已收集星星　' + total + ' / ' + TD.LEVELS.length * 3 : '';
+  }
+
+  /* ---- 選關 ---- */
+  var CARD_BG = ['linear-gradient(135deg,#3f9b5a,#9be07a)', 'linear-gradient(135deg,#d9902f,#f6d27a)', 'linear-gradient(135deg,#5b8fd0,#cfe9ff)', 'linear-gradient(135deg,#3a2a4a,#e0553a)',
+    'linear-gradient(135deg,#2a3a7a,#7f8fe0)', 'linear-gradient(135deg,#b8602a,#ffb27a)', 'linear-gradient(135deg,#3a6aa0,#b79cff)', 'linear-gradient(135deg,#5a1a2a,#ff6a4a)',
+    'linear-gradient(135deg,#6aaae0,#ffe0f0)', 'linear-gradient(135deg,#3a2a6a,#c070ff)'];
+  U.showLevels = function () {
+    var box = $('lvList'), st = TD.starsOf(), total = st.reduce(function (a, b) { return a + b; }, 0);
+    box.textContent = '';
+    TD.LEVELS.forEach(function (L, i) {
+      var ok = TD.unlocked(i), card = mk('button', 'lvcard' + (ok ? '' : ' lock'));
+      card.style.backgroundImage = CARD_BG[i];
+      card.appendChild(mk('div', 'no', String(i + 1)));
+      var tx = mk('div', 'tx'); tx.appendChild(mk('div', 'nm', L.name)); tx.appendChild(mk('div', 'sb', ok ? L.sub : '先通過上一關')); card.appendChild(tx);
+      var sp = mk('div', 'st');
+      if (ok) for (var k = 0; k < 3; k++) sp.appendChild(mk('span', k < st[i] ? '' : 'off', '★'));
+      else sp.textContent = '未解鎖';
+      if (TD.ATLAS.frames['card' + (i % 4)]) { var cs = sprite('card' + (i % 4), 44); card.appendChild(cs); }
+      card.appendChild(sp);
+      if (ok) card.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(i); });
+      box.appendChild(card);
+    });
+    $('lvStars').textContent = '★ ' + total;
+    $('talFree').textContent = '可用星星 ' + TD.starsFree();
+    $('scrStart').classList.remove('show'); $('scrEnd').classList.remove('show');
+    $('scrLevels').classList.add('show');
+  };
+
+  /* ---- 天賦 ---- */
+  function renderTal() {
+    var box = $('talList'); box.textContent = '';
+    $('talSub').textContent = '可用星星：' + TD.starsFree();
+    Object.keys(TD.TALENTS).forEach(function (k) {
+      var T = TD.TALENTS[k], lv = TD.talentLevel(k), row = mk('div', 'talRow'), tx = mk('div', 'tx');
+      tx.appendChild(mk('div', 'tn', T.name));
+      var nowV = T.vals[lv], nextV = T.vals[Math.min(3, lv + 1)];
+      tx.appendChild(mk('div', 'td', T.desc + '　' + T.unit + nowV + (lv < 3 ? ' → ' + T.unit + nextV : '（滿級）')));
+      var pp = mk('div', 'pp'); for (var i = 0; i < 3; i++) pp.appendChild(mk('i', i < lv ? 'on' : '')); tx.appendChild(pp);
+      row.appendChild(tx);
+      var b = mk('button', '', lv >= 3 ? '滿級' : '升級 1★'); b.disabled = lv >= 3 || TD.starsFree() < 1;
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (TD.buyTalent(k)) { renderTal(); $('talFree').textContent = '可用星星 ' + TD.starsFree(); } });
+      row.appendChild(b); box.appendChild(row);
+    });
   }
 
   function stars(n) {
@@ -144,7 +208,8 @@
   }
   function showEnd(won) {
     var S = TD.state, st = TD.stars(), acc = S.answered ? Math.round(S.correct / S.answered * 100) : 0;
-    $('endTitle').textContent = won ? '守住了！' : '再接再厲';
+    $('endTitle').textContent = won ? TD.level.name + '　守住了！' : '再接再厲';
+    $('btnNextLv').style.display = won && TD.levelIndex + 1 < TD.LEVELS.length ? '' : 'none';
     $('endStars').innerHTML = stars(st);
     $('endStats').innerHTML = '<div><b>' + acc + '%</b>正確率</div><div><b>' + S.maxCombo + '</b>最高連擊</div><div><b>' + S.answered + '</b>答題數</div>';
     var wr = Object.keys(S.wrong).sort(function (a, b) { return S.wrong[b] - S.wrong[a]; }).slice(0, 3);
@@ -157,8 +222,6 @@
       });
       box.innerHTML = h;
     } else box.innerHTML = answeredAll(S);
-    var best = +(TD.store.get('td_best') || 0);
-    if (st > best) TD.store.set('td_best', st);
     $('scrEnd').classList.add('show');
   }
   function answeredAll(S) { return S.answered ? '<h4>全部答對</h4>九九乘法很穩，下次挑戰更高連擊！' : ''; }
@@ -176,9 +239,15 @@
       e.preventDefault();
       if (howPage < HOW.length - 1) { howPage++; renderHow(); } else U.closeHow();
     });
-    $('btnHome').addEventListener('pointerdown', function (e) {
-      e.preventDefault(); $('scrEnd').classList.remove('show'); updateBest(); $('scrStart').classList.add('show');
-    });
+    $('btnHome').addEventListener('pointerdown', function (e) { e.preventDefault(); updateBest(); U.showLevels(); });
+    $('btnNextLv').addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(TD.levelIndex + 1); });
+    $('btnLvBack').addEventListener('pointerdown', function (e) { e.preventDefault(); $('scrLevels').classList.remove('show'); updateBest(); $('scrStart').classList.add('show'); });
+    $('btnTal').addEventListener('pointerdown', function (e) { e.preventDefault(); renderTal(); $('scrTal').classList.add('show'); });
+    $('btnTalClose').addEventListener('pointerdown', function (e) { e.preventDefault(); $('scrTal').classList.remove('show'); U.showLevels(); });
+    $('btnTalReset').addEventListener('pointerdown', function (e) { e.preventDefault(); TD.resetTalents(); renderTal(); });
+    el.gems = $('gems'); el.storm = $('btnStorm'); el.rain = $('btnRain'); el.prev = $('preview');
+    el.storm.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.useSkill('storm'); });
+    el.rain.addEventListener('pointerdown', function (e) { e.preventDefault(); TD.useSkill('rain'); });
 
     TD.on('hud', function () { if (!dirty) { dirty = true; requestAnimationFrame(flush); } });
     TD.on('coinarrive', function () {
@@ -189,6 +258,19 @@
     TD.on('wave', function (d) {
       el.banner.innerHTML = '第 ' + d.n + ' 波' + (d.boss ? '<small>Boss 來了</small>' : '');
       restart(el.banner, 'run', 1700);
+      // 新敵人第一次登場：給一句提示（記在本機，同一種只講一次）
+      var seen; try { seen = JSON.parse(TD.store.get('td_seen') || '{}') || {}; } catch (e) { seen = {}; }
+      for (var i = 0; i < d.types.length; i++) {
+        var t = d.types[i];
+        if (t !== 'boss' && !seen[t] && TIPS[t]) { seen[t] = 1; TD.store.set('td_seen', JSON.stringify(seen)); hint(TIPS[t], 6500); TD.audio.warn(); break; }
+      }
+    });
+    TD.on('preview', function (d) {
+      el.prev.textContent = '';
+      if (!d || !d.types.length) { el.prev.classList.remove('on'); return; }
+      el.prev.appendChild(mk('b', '', '下一波'));
+      d.types.forEach(function (t) { el.prev.appendChild(mk('span', t === 'boss' ? 'boss' : '', NAMES[t] || t)); });
+      el.prev.classList.add('on');
     });
     TD.on('leak', function () {
       restart($('chipLife'), 'hurt', 520);
@@ -228,6 +310,7 @@
     el.panel.classList.remove('clutch', 'weak', 'bounty');
     shown = {};
     flush();
-    hint('先點發光的圓台，蓋第一座塔！');
+    el.prev.classList.remove('on');
+    hint(TD.levelIndex === 0 ? '先點發光的圓台，蓋第一座塔！' : TD.level.newTip, 7000);
   };
 })();

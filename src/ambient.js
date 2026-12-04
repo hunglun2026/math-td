@@ -4,7 +4,18 @@
   var TD = window.TD = window.TD || {};
   var C = TD.CFG;
 
+  /* 每關的環境動態：pond 水面反光位置、petal 飄落物顏色與方向、flies 螢火蟲色、bf 蝴蝶、beams 光束、cloud 雲影色 */
+  var POND = [[430, 104], [468, 122], [500, 96], [50, 655], [96, 690], [36, 702], [505, 650], [520, 700]];
+  var SCAT = [[90, 140], [450, 230], [60, 420], [480, 470], [200, 600], [380, 650], [300, 90], [140, 520]];
+  var THEMES = {
+    forest: { glint: POND, petal: [0xffd6e8, 0xfff4c2], vx: 1, vy: 1, flies: 0xfff2a8, bf: true, beams: 1, cloud: 0x2a4a7a },
+    desert: { glint: null, petal: [0xf3dba0, 0xffe8b0], vx: 3.2, vy: 0.3, flies: null, bf: false, beams: 1, cloud: 0x7a4a1a },
+    ice:    { glint: SCAT, petal: [0xffffff, 0xdff3ff], vx: 0.3, vy: 1.1, flies: 0xbfeaff, bf: false, beams: 0, cloud: 0x4a6a9a },
+    lava:   { glint: null, petal: [0xff9a4d, 0xffd27a], vx: 0.4, vy: -1.5, flies: 0xff9a4d, bf: false, beams: 0, cloud: 0x000000 }
+  };
+
   TD.Ambient = function (scene) {
+    this.th = THEMES.forest;
     this.s = scene;
     var i;
     this.clouds = [];
@@ -12,8 +23,7 @@
       this.clouds.push(scene.add.image(-100 + i * 260, 130 + i * 220, 'a', 'cloud')
         .setScale(2.7 + i * 0.4, 2.1).setTint(0x2a4a7a).setAlpha(0.13).setDepth(1));
     }
-    var G = [[430, 104], [468, 122], [500, 96], [50, 655], [96, 690], [36, 702], [505, 650], [520, 700]];   // 池塘與河流上
-    this.glints = G.map(function (p, k) {
+    this.glints = POND.map(function (p, k) {
       var im = scene.add.image(p[0], p[1], 'a', 'star').setDepth(2).setAlpha(0);
       im.ph = k * 1.7; return im;
     });
@@ -58,29 +68,43 @@
     for (i = 0; i < this.glints.length; i++) {
       var g = this.glints[i], a = Math.max(0, Math.sin(time * 0.002 + g.ph));
       a = a * a * a;
-      g.setAlpha(a).setScale(0.25 + 0.45 * a).setVisible(q < 2);
+      g.setAlpha(a).setScale(0.25 + 0.45 * a).setVisible(q < 2 && !!this.th.glint);
     }
     for (i = 0; i < this.petals.length; i++) {
       var pt = this.petals[i];
-      pt.x += pt.vx * d + Math.sin(time * 0.002 + pt.ph) * 14 * d; pt.y += pt.vy * d;
-      if (pt.y > 740 || pt.x > 570) { pt.x = -20 - Math.random() * 160; pt.y = -20 - Math.random() * 100; }
+      var th = this.th;
+      pt.x += pt.vx * th.vx * d + Math.sin(time * 0.002 + pt.ph) * 14 * d; pt.y += pt.vy * th.vy * d;
+      if (pt.y > 740 || pt.y < -30 || pt.x > 570) {
+        pt.x = th.vy < 0 ? Math.random() * 540 : -20 - Math.random() * 160;
+        pt.y = th.vy < 0 ? 730 + Math.random() * 60 : -20 - Math.random() * 100;
+      }
       pt.setVisible(q < 1);
     }
     for (i = 0; i < this.beams.length; i++) {
       var bm = this.beams[i];
-      bm.setAlpha(0.05 + 0.04 * Math.sin(time * 0.0007 + bm.ph)).setVisible(q < 1);
+      bm.setAlpha(0.05 + 0.04 * Math.sin(time * 0.0007 + bm.ph)).setVisible(q < 1 && !!this.th.beams);
     }
     for (i = 0; i < this.bflies.length; i++) {
       var bf = this.bflies[i];
       bf.x = bf.cx + Math.sin(time * 0.0006 + bf.ph) * 70; bf.y = bf.cy + Math.cos(time * 0.0009 + bf.ph) * 40;
-      bf.setScale(0.08 + 0.26 * Math.abs(Math.sin(time * 0.018 + bf.ph)), 0.3).setRotation(Math.sin(time * 0.0009 + bf.ph) * 0.6).setVisible(q < 1);
+      bf.setScale(0.08 + 0.26 * Math.abs(Math.sin(time * 0.018 + bf.ph)), 0.3).setRotation(Math.sin(time * 0.0009 + bf.ph) * 0.6).setVisible(q < 1 && this.th.bf);
     }
     for (i = 0; i < this.flies.length; i++) {
       var f = this.flies[i];
       f.x = f.cx + Math.sin(time * 0.0007 * f.f1 + f.ph) * 42;
       f.y = f.cy + Math.cos(time * 0.0011 * f.f2 + f.ph) * 26;
-      f.setAlpha(0.45 + 0.45 * Math.sin(time * 0.004 + f.ph)).setVisible(q < 2);
+      f.setAlpha(0.45 + 0.45 * Math.sin(time * 0.004 + f.ph)).setVisible(q < 2 && this.th.flies !== null);
     }
+  };
+
+  /* 換關：套用該關的環境動態設定 */
+  TD.Ambient.prototype.setTheme = function (name) {
+    var th = this.th = THEMES[name] || THEMES.forest, i;
+    var pos = th.glint || POND;
+    for (i = 0; i < this.glints.length; i++) this.glints[i].setPosition(pos[i % pos.length][0], pos[i % pos.length][1]);
+    for (i = 0; i < this.petals.length; i++) this.petals[i].setTint(th.petal[i % 2]);
+    for (i = 0; i < this.flies.length; i++) if (th.flies !== null) this.flies[i].setTint(th.flies);
+    for (i = 0; i < this.clouds.length; i++) this.clouds[i].setTint(th.cloud);
   };
 
   /* 依波數換氛圍：白天 → 黃昏 → 夜 → Boss 紅紫 */

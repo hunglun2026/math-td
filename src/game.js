@@ -14,7 +14,7 @@
       combo: 0, maxCombo: 0, answered: 0, correct: 0, wrong: {},
       lastAnswerAt: performance.now(), clutch: false,
       running: false, paused: false, won: false, built: 0,
-      energy: 0, skillUsed: 0
+      energy: 0, skillUsed: 0, countdown: 0
     };
     TD.emit('hud');
   };
@@ -63,6 +63,21 @@
     if (!s.won) return 0;
     var r = s.lives / TD.CFG.lives;
     return r >= 0.9 ? 3 : (r >= 0.6 ? 2 : 1);
+  };
+
+  /* ---- 排行榜：分數公式與裝置 id（伺服端用同一條公式驗證上限） ---- */
+  TD.score = function () {
+    var s = TD.state;
+    if (!s.won) return 0;
+    return 1000 * TD.stars() + s.correct * 20 + s.maxCombo * 10 + s.lives * 30;
+  };
+  TD.cid = function () {
+    var id = TD.store.get('td_cid');
+    if (!id || id.length < 8) {
+      id = 'c' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      TD.store.set('td_cid', id);
+    }
+    return id;
   };
 
   /* ---- 大招：答對集氣，集滿後手動施放 ---- */

@@ -219,3 +219,32 @@ body{background:radial-gradient(120% 90% at 50% 0%,#d9f5e8 0%,#a9dccb 60%,#8cc9d
 #lvStars{display:flex;align-items:center;justify-content:flex-end}
 .talRow .spr{flex:none}
 #scrLevels{background:linear-gradient(#fff3,#fff3),url(assets/select_bg.webp?v=7) center/cover no-repeat,#c9b5ff}
+
+/* ---- 排行榜 ---- */
+.lvBtns{display:flex;gap:8px}
+.lvBtns .go{flex:1;width:auto}
+#endScore{font-weight:900;font-size:20px;color:#c47a00;margin:6px 0 2px}
+.nameRow{display:flex;gap:8px;margin:6px 0 2px}
+.nameRow input{flex:1;min-width:0;height:46px;border-radius:23px;border:3px solid #cdbbff;padding:0 16px;font-family:inherit;font-size:17px;font-weight:700;color:var(--ink);background:#fff;outline:none}
+.nameRow input:focus{border-color:#8a6cf0}
+.nameRow .go{width:92px;flex:none}
+.rankMsg{min-height:20px;font-size:14px;font-weight:700;color:#c8283f;margin-bottom:6px}
+.rankMsg.ok{color:#1d8a4a}
+.boardSheet{max-height:92dvh}
+.boardTabs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;flex:none}
+.boardTabs button{flex:none;height:34px;padding:0 12px;border-radius:17px;border:2px solid #cdbbff;background:#fff;font-family:inherit;font-weight:900;font-size:13px;color:#6b5fa8;touch-action:manipulation}
+.boardTabs button.on{background:linear-gradient(#ffd96b,#ffa800);color:#fff;border-color:#ffd96b}
+.boardList{overflow:auto;flex:1;min-height:200px}
+.brow{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid #e6dcff;font-weight:700}
+.brow.me{background:#fff4d6;border-radius:10px}
+.bno{width:28px;height:28px;border-radius:50%;background:#e0d8f6;color:#4a3a99;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;flex:none}
+.bno.r1{background:linear-gradient(#ffe27a,#ffb800);color:#fff}.bno.r2{background:linear-gradient(#e8ecf5,#a9b4cc);color:#fff}.bno.r3{background:linear-gradient(#f0b27a,#c47a3a);color:#fff}
+.bnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.bst{color:#c47a00;font-size:13px;flex:none}
+.bsc{font-weight:900;color:#4a3a99;min-width:56px;text-align:right}
+.boardEmpty{text-align:center;color:#8a80b8;padding:28px 8px;font-weight:700}
+.boardNote{font-size:12px;color:#8a80b8;text-align:center;margin-top:6px}
+#scrBoard{z-index:30}
+
+#hudWave.cd{color:#d6455f}
+#chipWave{min-width:0}

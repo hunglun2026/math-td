@@ -45,6 +45,29 @@
     for (var i = 0; i < this.n; i++) { this.life[i] = 0; this.img[i].setVisible(false).setActive(false); }
   };
 
+  /* 衝擊波圈：一支 Graphics 重畫，池子重複使用（爆炸、命中、發射閃光用） */
+  TD.Rings = function (scene, n, depth) {
+    this.g = scene.add.graphics().setDepth(depth); this.n = n; this.cur = 0; this.r = [];
+    for (var i = 0; i < n; i++) this.r.push({ life: 0, max: 1, x: 0, y: 0, r0: 0, r1: 0, col: 0, w: 2 });
+  };
+  TD.Rings.prototype.spawn = function (x, y, r0, r1, col, life, w) {
+    if (TD.Quality.level >= 3) return;
+    var o = this.r[this.cur]; this.cur = (this.cur + 1) % this.n;
+    o.x = x; o.y = y; o.r0 = r0; o.r1 = r1; o.col = col; o.life = o.max = life; o.w = w || 3;
+  };
+  TD.Rings.prototype.update = function (dt) {
+    var g = this.g.clear();
+    for (var i = 0; i < this.n; i++) {
+      var o = this.r[i];
+      if (o.life <= 0) continue;
+      o.life -= dt;
+      if (o.life <= 0) continue;
+      var p = 1 - o.life / o.max, e = 1 - (1 - p) * (1 - p);
+      g.lineStyle(o.w * (1 - p * 0.6), o.col, 1 - p).strokeCircle(o.x, o.y, o.r0 + (o.r1 - o.r0) * e);
+    }
+  };
+  TD.Rings.prototype.clear = function () { for (var i = 0; i < this.n; i++) this.r[i].life = 0; this.g.clear(); };
+
   /* 飄字：預先建好 Text，答題得分、連擊用 */
   TD.Floaters = function (scene, n, depth) {
     this.n = n; this.cur = 0; this.t = [];

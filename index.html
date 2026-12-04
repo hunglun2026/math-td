@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <div id="app">
@@ -79,7 +79,7 @@
     <div class="sheet lvSheet">
       <div class="lvHead"><button class="go alt sm" id="btnLvBack">返回</button><div class="lvTitle">選擇關卡</div><div class="lvStars" id="lvStars"></div></div>
       <div class="lvList" id="lvList"></div>
-      <button class="go sm" id="btnTal">天賦　<span id="talFree"></span></button>
+      <div class="lvBtns"><button class="go sm" id="btnTal">天賦　<span id="talFree"></span></button><button class="go alt sm" id="btnBoard">排行榜</button></div>
     </div>
   </div>
   <div class="screen" id="scrTal">
@@ -91,14 +91,27 @@
       <button class="go alt sm" id="btnTalReset">重置天賦</button>
     </div>
   </div>
+  <div class="screen" id="scrBoard">
+    <div class="sheet boardSheet">
+      <button class="x" id="btnBoardClose" aria-label="關閉">✕</button>
+      <div class="howTitle">排行榜</div>
+      <div class="boardTabs" id="boardTabs"></div>
+      <div class="boardList" id="boardList"></div>
+      <div class="boardNote">請用暱稱，不要輸入真實全名或電話</div>
+    </div>
+  </div>
   <div class="screen" id="scrEnd">
     <div class="card">
       <div class="logo" id="endTitle">過關</div>
       <div class="stars" id="endStars"></div>
       <div class="stats" id="endStats"></div>
       <div class="weak" id="endWeak"></div>
+      <div id="endScore"></div>
+      <div class="nameRow" id="nameRow"><input id="inpName" maxlength="12" autocomplete="off" placeholder="輸入暱稱上排行榜"><button class="go sm" id="btnSubmit">上榜</button></div>
+      <div class="rankMsg" id="rankMsg"></div>
       <button class="go" id="btnNextLv">下一關</button>
       <button class="go alt" id="btnAgain">再玩一次</button>
+      <button class="go alt" id="btnBoardEnd">看排行榜</button>
       <button class="go alt" id="btnHome">選關</button>
     </div>
   </div>
@@ -108,15 +121,15 @@
 <script src="lib/phaser.min.js?v=3.90.0"></script>
 <script src="assets/atlas.js?v=7"></script>
 <script src="assets/maps.js?v=7"></script>
-<script src="src/config.js?v=10"></script>
-<script src="src/audio.js?v=9"></script>
-<script src="src/game.js?v=9"></script>
-<script src="src/quiz.js?v=9"></script>
-<script src="src/fx.js?v=9"></script>
-<script src="src/ambient.js?v=9"></script>
-<script src="src/towers.js?v=9"></script>
-<script src="src/battle.js?v=9"></script>
+<script src="src/config.js?v=12"></script>
+<script src="src/audio.js?v=12"></script>
+<script src="src/game.js?v=12"></script>
+<script src="src/quiz.js?v=12"></script>
+<script src="src/fx.js?v=12"></script>
+<script src="src/ambient.js?v=12"></script>
+<script src="src/towers.js?v=12"></script>
+<script src="src/battle.js?v=12"></script>
 <script src="src/ui.js?v=12"></script>
-<script src="src/main.js?v=9"></script>
+<script src="src/main.js?v=12"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@
       BALLOON_H = this.textures.getFrame('a', 'balloon').height * 0.5;
       this.ambient = new TD.Ambient(this);
       this.towers = new TD.Towers(this);
-      this.parts = new TD.Particles(this, 64, 50);
+      this.parts = new TD.Particles(this, 130, 50);
       this.floats = new TD.Floaters(this, 8, 55);
       this.flyers = new TD.Flyers(this, 14, 56);
 
@@ -55,6 +55,10 @@
       for (i = 0; i < 8; i++) this.bolts.push({ n: 0, x: new Float32Array(16), y: new Float32Array(16), life: 0, col: 0xffe84d });
       this.boltI = 0; this._chain = [];
       this.hpGfx = this.add.graphics().setDepth(44);
+      this.rings = new TD.Rings(this, 14, 57);
+      this.scorch = [];
+      for (i = 0; i < 6; i++) this.scorch.push({ img: this.add.image(0, 0, 'a', 'cloud').setTint(0x1a0f08).setDepth(1.4).setVisible(false), life: 0 });
+      this.scorchI = 0;
       this.focus = null;
       this.input.on('pointerdown', function (ptr) { self.tapFocus(ptr.x, ptr.y); });
       TD.on('skill', function (kind) { self.onSkill(kind); });
@@ -62,7 +66,7 @@
       this.add.image(270, 360, 'a', 'vignette').setDisplaySize(C.W, C.H).setDepth(58).setAlpha(0.5);
 
       this.input.addPointer(2);
-      TD.Quality.onChange(function (lv) { self.parts.limit = [64, 40, 20, 8][lv]; });
+      TD.Quality.onChange(function (lv) { self.parts.limit = [130, 80, 40, 14][lv]; });
       var qs = /[?&]q=(\d)/.exec(location.search);
       if (qs) { TD.Quality.lock = true; TD.Quality.set(+qs[1]); }
 
@@ -93,13 +97,14 @@
       this.bolts.forEach(function (b) { b.life = 0; });
       this.crowns.forEach(function (c) { c.used = false; c.img.setVisible(false); });
       this.towers.reset();
-      this.parts.clear(); this.floats.clear(); this.flyers.clear();
+      this.parts.clear(); this.floats.clear(); this.flyers.clear(); this.rings.clear();
+      this.scorch.forEach(function (o) { o.life = 0; o.img.setVisible(false); });
       this.shield.setVisible(false); this.bossBar.clear(); this.boss = null;
       this.ambient.setWave(1, true);
       this.waveIdx = -1; this.clock = 0; this.startAt = C.firstWaveMs;
       this.lastTier = 0; this.over = false;
       TD.state.running = true;
-      TD.state.wave = 0;
+      TD.state.wave = 0; TD.state.countdown = 0;
       TD.emit('hud');
     }
 
@@ -122,6 +127,11 @@
       TD.emit('preview', nx ? { n: n + 2, boss: !!nx.boss, types: this.waveTypes(nx) } : null);
     }
 
+    setCount(n) {                        // 倒數秒數：整數變了才通知介面
+      n = Math.max(0, n);
+      if (n !== TD.state.countdown) { TD.state.countdown = n; TD.emit('hud'); }
+    }
+
     waveTypes(W) {                       // 這一波有哪些特殊敵人（給預告氣泡與第一次登場提示用）
       var out = [];
       W.groups.forEach(function (g) { if (g.type && g.type !== 'n' && out.indexOf(g.type) < 0) out.push(g.type); });
@@ -132,7 +142,8 @@
 
     waves(dt) {
       if (this.waveIdx < 0) {
-        if (this.clock >= this.startAt) this.startWave(0);
+        this.setCount(Math.ceil((this.startAt - this.clock) / 1000));
+        if (this.clock >= this.startAt) { this.setCount(0); this.startWave(0); }
         return;
       }
       this.wc += dt;
@@ -143,7 +154,8 @@
       }
       if (this.si >= this.list.length) {
         if (this.waveIdx < C.waves.length - 1) {
-          if (this.wc >= this.lastT + C.waveGap) this.startWave(this.waveIdx + 1);
+          this.setCount(Math.ceil((this.lastT + C.waveGap - this.wc) / 1000));
+          if (this.wc >= this.lastT + C.waveGap) { this.setCount(0); this.startWave(this.waveIdx + 1); }
         } else if (this.activeCount() === 0) this.finish(true);
       }
     }
@@ -311,10 +323,27 @@
       if (!b.slowOn) { b.slowOn = true; this.retint(b); }
       this.parts.burst(b.img.x, b.img.y, 3, 0xbfeaff, 70, 'dot');
     }
+    addScorch(x, y, r) {                 // 爆炸後的焦黑痕跡，慢慢淡掉
+      var o = this.scorch[this.scorchI = (this.scorchI + 1) % this.scorch.length];
+      o.life = 2600; o.r = r; o.img.setPosition(x, y + 6).setScale(r / 22, r / 38).setAlpha(0.5).setVisible(true);
+    }
+    fadeScorch(dt) {
+      for (var k = 0; k < this.scorch.length; k++) {
+        var o = this.scorch[k];
+        if (o.life <= 0) continue;
+        o.life -= dt;
+        if (o.life <= 0) o.img.setVisible(false); else o.img.setAlpha(0.5 * Math.min(1, o.life / 1200));
+      }
+    }
     explode(x, y, cfg) {
-      var r2 = cfg.splash * cfg.splash;
-      this.parts.burst(x, y, 10, 0xff9a4d, 170, 'dot');
-      this.parts.burst(x, y, 4, 0xffe27a, 130, 'star');
+      var r2 = cfg.splash * cfg.splash, rr = cfg.splash;
+      this.parts.burst(x, y, 12 + Math.round(rr / 8), 0xff9a4d, 190, 'dot');
+      this.parts.burst(x, y, 6, 0xffe27a, 150, 'star');
+      this.parts.burst(x, y - 6, 4, 0xffffff, 90, 'dot');
+      this.rings.spawn(x, y, 8, rr * 1.05, 0xff8a3d, 420, 7);
+      this.rings.spawn(x, y, 4, rr * 0.65, 0xffe27a, 300, 4);
+      this.addScorch(x, y, rr * 0.8);
+      TD.audio.explode();
       for (var k = 0; k < this.balloons.length; k++) {
         var b = this.balloons[k];
         if (!b.active) continue;
@@ -338,15 +367,25 @@
         list.push(best); cur = best;
       }
       var bo = this.bolts[this.boltI = (this.boltI + 1) % this.bolts.length], n = 0, px = p.x, py = p.y - 50;
-      bo.col = col; bo.life = 150;
+      var lv = p.lvl || 1, jit = 14 + lv * 3;
+      bo.col = col; bo.life = 190; bo.w = 3 + lv;
       bo.x[n] = px; bo.y[n] = py; n++;
       for (k = 0; k < list.length && n < 13; k++) {
         var tx = list[k].img.x, ty = list[k].img.y;
-        bo.x[n] = (px + tx) / 2 + (Math.random() - 0.5) * 16; bo.y[n] = (py + ty) / 2 + (Math.random() - 0.5) * 16; n++;
+        bo.x[n] = (px + tx) / 2 + (Math.random() - 0.5) * jit; bo.y[n] = (py + ty) / 2 + (Math.random() - 0.5) * jit; n++;
         bo.x[n] = tx; bo.y[n] = ty; n++;
+        this.rings.spawn(tx, ty, 4, 16 + lv * 4, 0xffffff, 200, 3);       // 每個被電到的位置閃一圈
+        this.parts.burst(tx, ty, 3, col, 90, 'star');
         px = tx; py = ty;
       }
       bo.n = n;
+      this.rings.spawn(p.x, p.y - 50, 4, 20 + lv * 4, col, 240, 4);
+      if (lv >= 3) {                       // 3 階以上多一道分岔閃電
+        var b2 = this.bolts[this.boltI = (this.boltI + 1) % this.bolts.length], m = 0;
+        b2.col = 0xffffff; b2.life = 150; b2.w = 2;
+        for (k = 0; k < bo.n && m < 15; k++) { b2.x[m] = bo.x[k] + (k ? (Math.random() - 0.5) * 22 : 0); b2.y[m] = bo.y[k] + (k ? (Math.random() - 0.5) * 22 : 0); m++; }
+        b2.n = m;
+      }
       var hit = list.slice();               // 先複製：傷害可能讓氣球被回收
       for (k = 0; k < hit.length; k++) { this.damage(hit[k], cfg.dmg); if (hit[k].active) this.parts.burst(hit[k].img.x, hit[k].img.y, 2, col, 80, 'star'); }
     }
@@ -358,10 +397,13 @@
         if (b.life <= 0) continue;
         b.life -= dt; any = true;
         var a = Math.max(0, b.life / 150);
-        g.lineStyle(5, b.col, 0.5 * a).beginPath().moveTo(b.x[0], b.y[0]);
+        g.lineStyle((b.w || 3) * 2.2, b.col, 0.35 * a).beginPath().moveTo(b.x[0], b.y[0]);
         for (k = 1; k < b.n; k++) g.lineTo(b.x[k], b.y[k]);
         g.strokePath();
-        g.lineStyle(2, 0xffffff, a).beginPath().moveTo(b.x[0], b.y[0]);
+        g.lineStyle((b.w || 3) + 1, b.col, 0.6 * a).beginPath().moveTo(b.x[0], b.y[0]);
+        for (k = 1; k < b.n; k++) g.lineTo(b.x[k], b.y[k]);
+        g.strokePath();
+        g.lineStyle(Math.max(1.5, (b.w || 3) * 0.5), 0xffffff, a).beginPath().moveTo(b.x[0], b.y[0]);
         for (k = 1; k < b.n; k++) g.lineTo(b.x[k], b.y[k]);
         g.strokePath();
       }
@@ -509,7 +551,7 @@
         if (res.tier > this.lastTier) {
           this.floats.spawn(C.W / 2, C.H / 2, res.tier === 2 ? '水晶暴走！' : '水晶點燃！', '#fff2a8', 38);
           this.cameras.main.shake(160, 0.004);
-          TD.emit('tier', res.tier);
+          TD.emit('tier', res.tier); if (res.tier === 1) TD.audio.voice('combo');
         }
       } else if (!d.q.bounty) {
         this.crownFront();
@@ -566,7 +608,7 @@
       if (won) TD.saveStars(TD.levelIndex, TD.stars());
       TD.quiz.stop();
       TD.audio.music(false);
-      TD.audio[won ? 'win' : 'lose']();
+      TD.audio[won ? 'win' : 'lose'](); TD.audio.voice(won ? 'win' : 'lose');
       TD.emit('end', { won: won });
     }
 
@@ -587,7 +629,7 @@
         this.clutchCheck(performance.now());
       }
       this.towers.update(time, dt, gw, run);
-      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt);
+      this.parts.update(dt); this.floats.update(dt); this.drawBolts(dt); this.rings.update(dt); this.fadeScorch(dt);
       this.flyers.update(dt, function () { TD.emit('coinarrive'); });
       if (!run && this.over) this.moveBalloons(time, 0);
       this.jsMs += (performance.now() - t0 - this.jsMs) * 0.05;

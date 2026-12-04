@@ -33,13 +33,17 @@
       if (on) el.chint.textContent = '可以蓋塔了';
     }
     if (S.lives !== shown.life) { shown.life = S.lives; el.life.textContent = S.lives; }
-    if (S.wave !== shown.wave) {
-      shown.wave = S.wave;
-      el.wave.textContent = S.wave ? '第 ' + S.wave + ' / ' + C.waves.length + ' 波' : '準備中';
+    if (S.wave !== shown.wave || S.countdown !== shown.cd) {
+      shown.wave = S.wave; shown.cd = S.countdown;
+      var cd = S.countdown > 0 ? S.countdown : 0;
+      el.wave.textContent = S.wave
+        ? '第 ' + S.wave + ' / ' + C.waves.length + ' 波' + (cd ? '　下一波 ' + cd : '')
+        : '準備中' + (cd ? '　' + cd + ' 秒' : '');
+      el.wave.classList.toggle('cd', cd > 0 && cd <= 5);
     }
     var need = TD.energyNeed(), en = Math.min(S.energy, need), ready = TD.skillReady();
     if (en !== shown.en || need !== shown.need || ready !== shown.ready) {
-      if (ready && !shown.ready) TD.audio.skillReady();
+      if (ready && !shown.ready) { TD.audio.skillReady(); TD.audio.voice('skillReady'); }
       shown.en = en; shown.need = need; shown.ready = ready;
       if (el.gems.children.length !== need) { el.gems.textContent = ''; for (var g = 0; g < need; g++) el.gems.appendChild(mk('i')); }
       for (var g2 = 0; g2 < need; g2++) el.gems.children[g2].className = g2 < en ? 'on' : '';
@@ -217,6 +221,11 @@
     $('endTitle').textContent = won ? '守住了！' : '再接再厲';
     $('btnNextLv').style.display = won && TD.levelIndex + 1 < TD.LEVELS.length ? '' : 'none';
     fillStars($('endStars'), st, 54);
+    submitted = false; rankMsg('');
+    $('endScore').textContent = won ? '本局分數　' + TD.score() : '';
+    $('nameRow').style.display = won ? '' : 'none';
+    $('btnSubmit').disabled = false;
+    $('inpName').value = TD.store.get('td_name') || '';
     $('endStats').innerHTML = '<div><b>' + acc + '%</b>正確率</div><div><b>' + S.maxCombo + '</b>最高連擊</div><div><b>' + S.answered + '</b>答題數</div>';
     var wr = Object.keys(S.wrong).sort(function (a, b) { return S.wrong[b] - S.wrong[a]; }).slice(0, 3);
     var box = $('endWeak');
@@ -231,6 +240,60 @@
     $('scrEnd').classList.add('show');
   }
   function answeredAll(S) { return S.answered ? '<h4>全部答對</h4>九九乘法很穩，下次挑戰更高連擊！' : ''; }
+
+  /* ---- 排行榜（API：POST /api/score、GET /api/top） ---- */
+  function api(path, opt) {
+    var c = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, 8000);
+    opt = opt || {}; if (c) opt.signal = c.signal;
+    return fetch(path, opt).then(function (r) { clearTimeout(t); return r.json(); })
+      .catch(function () { clearTimeout(t); return { ok: false, error: 'net' }; });
+  }
+  var ERR = { name: '這個暱稱不能用，換一個吧', rate: '按太快了，等幾秒再試', range: '分數資料有問題，無法上榜', format: '資料格式不對', net: '連不上排行榜，晚點再試' };
+  var submitted = false;
+  function rankMsg(t, ok) { var m = $('rankMsg'); m.textContent = t; m.className = 'rankMsg' + (ok ? ' ok' : ''); }
+  function submitScore() {
+    var name = $('inpName').value.trim(), S = TD.state;
+    if (!name) { rankMsg('先輸入暱稱再按上榜'); return; }
+    if (submitted || !S.won) return;
+    $('btnSubmit').disabled = true; rankMsg('送出中…');
+    api('/api/score', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cid: TD.cid(), name: name, level: TD.levelIndex, score: TD.score(), stars: TD.stars(), correct: S.correct, answered: S.answered, maxCombo: S.maxCombo, lives: S.lives })
+    }).then(function (r) {
+      if (r && r.ok) {
+        submitted = true; TD.store.set('td_name', name);
+        rankMsg('本關第 ' + r.rank + ' 名' + (r.total_rank ? '，總榜第 ' + r.total_rank + ' 名' : '') + (r.best ? '，新紀錄！' : ''), true);
+      } else { $('btnSubmit').disabled = false; rankMsg(ERR[r && r.error] || ERR.net); }
+    });
+  }
+  var boardLv = 'all';
+  function renderBoardTabs() {
+    var box = $('boardTabs'); box.textContent = '';
+    var items = [['all', '總榜']].concat(TD.LEVELS.map(function (L, i) { return [String(i), (i + 1) + ' ' + L.name]; }));
+    items.forEach(function (it) {
+      var b = mk('button', it[0] === String(boardLv) ? 'on' : '', it[1]);
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); loadBoard(it[0]); });
+      box.appendChild(b);
+    });
+  }
+  function loadBoard(lv) {
+    boardLv = lv; renderBoardTabs();
+    var list = $('boardList'); list.textContent = ''; list.appendChild(mk('div', 'boardEmpty', '載入中…'));
+    api('/api/top?level=' + lv).then(function (r) {
+      list.textContent = '';
+      if (!r || !r.ok) { list.appendChild(mk('div', 'boardEmpty', ERR.net)); return; }
+      if (!r.list.length) { list.appendChild(mk('div', 'boardEmpty', '還沒有人上榜，第一名等你！')); return; }
+      var me = TD.store.get('td_name') || '';
+      r.list.forEach(function (e, i) {
+        var row = mk('div', 'brow' + (me && e.name === me ? ' me' : '')), no = mk('span', 'bno r' + Math.min(i + 1, 4), String(i + 1));
+        row.appendChild(no); row.appendChild(mk('span', 'bnm', e.name));
+        var info = lv === 'all' ? (e.levels ? e.levels + ' 關' : '') : '★'.repeat(e.stars || 0);
+        row.appendChild(mk('span', 'bst', info)); row.appendChild(mk('span', 'bsc', String(e.score)));
+        list.appendChild(row);
+      });
+    });
+  }
+  U.showBoard = function (lv) { $('scrBoard').classList.add('show'); loadBoard(lv === undefined ? 'all' : String(lv)); };
 
   U.init = function () {
     el.coin = $('hudCoin'); el.life = $('hudLife'); el.wave = $('hudWave');
@@ -248,6 +311,11 @@
     $('btnHome').addEventListener('pointerdown', function (e) { e.preventDefault(); updateBest(); U.showLevels(); });
     $('btnNextLv').addEventListener('pointerdown', function (e) { e.preventDefault(); TD.start(TD.levelIndex + 1); });
     $('btnLvBack').addEventListener('pointerdown', function (e) { e.preventDefault(); $('scrLevels').classList.remove('show'); updateBest(); $('scrStart').classList.add('show'); });
+    $('btnBoard').addEventListener('pointerdown', function (e) { e.preventDefault(); U.showBoard('all'); });
+    $('btnBoardEnd').addEventListener('pointerdown', function (e) { e.preventDefault(); U.showBoard(TD.levelIndex); });
+    $('btnBoardClose').addEventListener('pointerdown', function (e) { e.preventDefault(); $('scrBoard').classList.remove('show'); });
+    $('btnSubmit').addEventListener('pointerdown', function (e) { e.preventDefault(); submitScore(); });
+    $('inpName').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitScore(); });
     $('btnTal').addEventListener('pointerdown', function (e) { e.preventDefault(); renderTal(); $('scrTal').classList.add('show'); });
     $('btnTalClose').addEventListener('pointerdown', function (e) { e.preventDefault(); $('scrTal').classList.remove('show'); U.showLevels(); });
     $('btnTalReset').addEventListener('pointerdown', function (e) { e.preventDefault(); TD.resetTalents(); renderTal(); });
@@ -266,6 +334,7 @@
     TD.on('wave', function (d) {
       el.banner.innerHTML = '第 ' + d.n + ' 波' + (d.boss ? '<small>Boss 來了</small>' : '');
       restart(el.banner, 'run', 1700);
+      if (d.n === 1) TD.audio.voice('waveStart');
       // 新敵人第一次登場：給一句提示（記在本機，同一種只講一次）
       var seen; try { seen = JSON.parse(TD.store.get('td_seen') || '{}') || {}; } catch (e) { seen = {}; }
       for (var i = 0; i < d.types.length; i++) {
@@ -288,10 +357,10 @@
     });
     TD.on('boss', function () {
       el.edge.className = 'boss'; setTimeout(function () { el.edge.className = ''; }, 700);
-      hint('金色題目是弱點題，答對就能破盾！', 6500);
+      hint('金色題目是弱點題，答對就能破盾！', 6500); TD.audio.voice('boss');
     });
     TD.on('shieldback', function () { hint('護盾又回來了，再答金色題！', 3200); });
-    TD.on('shieldbreak', function () { hint('破盾了！趁現在全力輸出', 2600); });
+    TD.on('shieldbreak', function () { hint('破盾了！趁現在全力輸出', 2600); TD.audio.voice('shieldBreak'); });
     TD.on('clutch', function (on) { el.panel.classList.toggle('clutch', on); });
     TD.on('built', function () {
       if (TD.state.built === 1) hint('答對題目賺金幣，連對還能點燃水晶', 7000);

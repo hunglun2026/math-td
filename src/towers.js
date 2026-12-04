@@ -35,8 +35,9 @@
     })(pi);
     for (var k = 0; k < 48; k++) {
       this.bullets.push({
-        on: false, t: 0, dur: 150, sx: 0, sy: 0, tg: null, gen: 0, kind: 'single', cfg: null, ti: 0,
-        img: scene.add.image(0, 0, 'a', 'dot').setDepth(45).setVisible(false)
+        on: false, t: 0, dur: 150, sx: 0, sy: 0, tg: null, gen: 0, kind: 'single', cfg: null, ti: 0, lv: 1, col: 0xffffff, trailT: 0, spin: 0,
+        img: scene.add.image(0, 0, 'a', 'dot').setDepth(45).setVisible(false),
+        glow: scene.add.image(0, 0, 'a', 'dot').setDepth(44).setBlendMode(Phaser.BlendModes.ADD).setVisible(false)
       });
     }
     this.buildMenu(); this.buildTMenu();
@@ -318,11 +319,34 @@
     for (k = 0; k < this.bullets.length; k++) if (!this.bullets[k].on) { bl = this.bullets[k]; break; }
     if (!bl) return false;
     bl.on = true; bl.t = 0; bl.sx = p.x; bl.sy = p.y - 46; bl.ex = tg.img.x; bl.ey = tg.img.y; bl.tg = tg;
-    bl.gen = tg.gen; bl.kind = T.kind; bl.cfg = cfg;
-    bl.dur = T.kind === 'splash' ? 260 : 150;
-    bl.img.setTint(shot).setScale(T.kind === 'splash' ? 0.95 : 0.55 + 0.08 * p.lvl).setPosition(bl.sx, bl.sy).setVisible(true);
+    bl.gen = tg.gen; bl.kind = T.kind; bl.cfg = cfg; bl.lv = p.lvl; bl.col = shot; bl.trailT = 0; bl.spin = Math.random() * 6;
+    bl.dur = T.kind === 'splash' ? 300 : (T.kind === 'slow' ? 190 : 150);
+    var fr = T.kind === 'single' ? 'star' : (T.kind === 'slow' ? 'star' : 'dot');
+    var sc = T.kind === 'splash' ? 0.95 + 0.07 * p.lvl : (T.kind === 'slow' ? 0.5 + 0.08 * p.lvl : 0.5 + 0.08 * p.lvl);
+    bl.img.setFrame(fr).setTint(T.kind === 'splash' ? 0xffe9b0 : shot).setScale(sc).setPosition(bl.sx, bl.sy).setVisible(true);
+    bl.glow.setTint(shot).setScale(sc * 2.4).setAlpha(0.55).setPosition(bl.sx, bl.sy).setVisible(true);
+    this.muzzle(p, T, shot);
     tg.pend += cfg.dmg;
     return true;
+  };
+
+  /* 發射時塔口的閃光：火砲噴火、冰霜冒冷氣、水晶放亮環 */
+  TD.Towers.prototype.muzzle = function (p, T, col) {
+    var s = this.s, fx = s.parts, lv = p.lvl, x = p.x, y = p.y - 48;
+    if (T.kind === 'splash') { fx.burst(x, y, 4 + lv, 0xff9a4d, 110, 'dot'); fx.burst(x, y, 2, 0xffffff, 70, 'star'); s.rings.spawn(x, y, 4, 16 + lv * 3, 0xffc27a, 200, 4); }
+    else if (T.kind === 'slow') { fx.burst(x, y, 3 + lv, 0xdff6ff, 70, 'star'); s.rings.spawn(x, y, 3, 14 + lv * 3, 0xbfeaff, 240, 3); }
+    else { fx.burst(x, y, 2 + lv, col, 80, 'star'); s.rings.spawn(x, y, 3, 12 + lv * 3, col, 200, 3); }
+  };
+  /* 命中效果：水晶散星、冰霜擴散冰圈（火砲在戰場 explode、閃電在 chainStrike） */
+  TD.Towers.prototype.hitFx = function (b, x, y) {
+    var s = this.s, fx = s.parts, lv = b.lv, col = b.col;
+    if (b.kind === 'single') {
+      fx.burst(x, y, 4 + lv * 2, col, 120 + lv * 14, 'star'); fx.burst(x, y, 3, 0xffffff, 80, 'dot');
+      s.rings.spawn(x, y, 5, 20 + lv * 5, col, 240, 3);
+    } else if (b.kind === 'slow') {
+      fx.burst(x, y, 6 + lv * 2, 0xdff6ff, 110, 'star');
+      s.rings.spawn(x, y, 6, 34 + lv * 7, 0x9fe0ff, 380, 4); s.rings.spawn(x, y, 3, 18 + lv * 4, 0xffffff, 260, 2);
+    }
   };
 
   /* 高階塔一次打多個目標：挑射程內離終點最近、還沒被預訂打爆的其他氣球 */
@@ -401,7 +425,8 @@
       b.t += dt;
       var tg = b.tg;
       if (b.t >= b.dur) {
-        b.on = false; b.img.setVisible(false);
+        b.on = false; b.img.setVisible(false); b.glow.setVisible(false);
+        if (b.kind !== 'splash') this.hitFx(b, tg.active && tg.gen === b.gen ? tg.img.x : b.ex, tg.active && tg.gen === b.gen ? tg.img.y : b.ey);
         tg.pend = Math.max(0, tg.pend - b.cfg.dmg);
         var alive = tg.active && tg.gen === b.gen;
         if (b.kind === 'splash') this.s.explode(alive ? tg.img.x : b.ex, alive ? tg.img.y : b.ey, b.cfg);
@@ -413,8 +438,26 @@
       }
       var e = b.t / b.dur;
       if (tg.active && tg.gen === b.gen) { b.ex = tg.img.x; b.ey = tg.img.y; }   // 目標沒了就飛向它最後的位置
+      var px = b.img.x, py = b.img.y;
       b.img.x = b.sx + (b.ex - b.sx) * e;
-      b.img.y = b.sy + (b.ey - b.sy) * e - (b.kind === 'splash' ? Math.sin(e * 3.14) * 34 : 0);
+      b.img.y = b.sy + (b.ey - b.sy) * e - (b.kind === 'splash' ? Math.sin(e * 3.14) * 44 : (b.kind === 'slow' ? Math.sin(e * 3.14) * 14 : 0));
+      b.glow.setPosition(b.img.x, b.img.y).setAlpha(0.45 + 0.2 * Math.sin(b.t * 0.05));
+      b.spin += dt * (b.kind === 'single' ? 0.022 : (b.kind === 'slow' ? 0.008 : 0));
+      if (b.kind === 'splash') b.img.rotation = Math.atan2(b.img.y - py, b.img.x - px);
+      else b.img.rotation = b.spin;
+      // 軌跡：依畫質降低密度
+      b.trailT -= dt;
+      if (b.trailT <= 0) {
+        b.trailT = [24, 40, 80, 1e9][TD.Quality.level];
+        var fx = this.s.parts, x = b.img.x, y = b.img.y;
+        if (b.kind === 'splash') {
+          fx.spawn(x, y, (Math.random() - 0.5) * 30, -30 - Math.random() * 30, 340, 0.55 + 0.05 * b.lv, 0.05, Math.random() < 0.5 ? 0xff7a3d : 0xffd27a, 'dot', -40);
+        } else if (b.kind === 'slow') {
+          fx.spawn(x, y, (Math.random() - 0.5) * 40, 20 + Math.random() * 30, 420, 0.3, 0.04, Math.random() < 0.5 ? 0xdff6ff : 0xffffff, 'star', 80);
+        } else {
+          fx.spawn(x, y, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, 260, 0.3 + 0.03 * b.lv, 0.03, b.col, 'dot', 0);
+        }
+      }
     }
   };
 
